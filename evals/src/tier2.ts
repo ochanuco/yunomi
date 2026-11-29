@@ -86,7 +86,10 @@ export type Tier2Report = {
 		samples_per_scenario: number;
 		turn_model: string;
 		judge_model: string;
-		profile_version: string;
+		/** 回した人格の本文と会話例の hash。Langfuse の版の config.persona_hash と照合する。 */
+		persona_hash: string;
+		/** 回した commit。Langfuse に置かない設定値も結果に効くので、版はこれで特定する。 */
+		source_commit: string | null;
 		scenario_count: number;
 	};
 	scenarios: ScenarioReport[];
@@ -283,7 +286,8 @@ export type Tier2Options = {
 	provider: LLMProvider;
 	env: Env;
 	profile: PartnerProfile;
-	profileVersion: string;
+	personaHash: string;
+	sourceCommit: string | null;
 	scenarios: Scenario[];
 	samples: number;
 	/** true なら skip を書いたシナリオも回す。 */
@@ -412,7 +416,8 @@ export const runTier2 = async (opts: Tier2Options): Promise<Tier2Report> => {
 			samples_per_scenario: opts.samples,
 			turn_model: router.primary,
 			judge_model: SONNET,
-			profile_version: opts.profileVersion,
+			persona_hash: opts.personaHash,
+			source_commit: opts.sourceCommit,
 			scenario_count: targets.length,
 		},
 		scenarios: reports,

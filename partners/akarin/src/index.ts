@@ -1,1 +1,1 @@
-export { akarinProfile, profileVersion } from "./generated/profile.ts";
+export { akarinProfile } from "./generated/profile.ts";

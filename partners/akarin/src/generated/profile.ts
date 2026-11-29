@@ -649,5 +649,3 @@ export const akarinProfile: PartnerProfile = {
 		}
 	]
 };
-
-export const profileVersion = "c20cfa4fe393";
