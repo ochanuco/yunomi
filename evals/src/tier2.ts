@@ -6,7 +6,7 @@ import {
 	selectOpening,
 	turnOutput,
 } from "@yunomi/conversation";
-import type { PartnerProfile } from "@yunomi/core";
+import type { PartnerProfile, PersonaContent } from "@yunomi/core";
 import { type Env, type LLMProvider, ModelRouter, SONNET } from "@yunomi/llm";
 import { buildJudgeRequest, type JudgeVerdict, judgeOutput } from "./judge.ts";
 import { endsWithQuestion, politenessScore } from "./politeness.ts";
@@ -90,6 +90,13 @@ export type Tier2Report = {
 		persona_hash: string;
 		/** 回した commit。Langfuse に置かない設定値も結果に効くので、版はこれで特定する。 */
 		source_commit: string | null;
+		/** 人格の出どころ。Langfuse の版で回したときは、その名前と版と label。 */
+		prompt: {
+			source: "bundled" | "langfuse";
+			name: string;
+			version: number | null;
+			label: string | null;
+		};
 		scenario_count: number;
 	};
 	scenarios: ScenarioReport[];
@@ -288,6 +295,9 @@ export type Tier2Options = {
 	profile: PartnerProfile;
 	personaHash: string;
 	sourceCommit: string | null;
+	/** Langfuse の版で回すときの人格の本文と会話例。未指定なら profile から描画した同梱の版。 */
+	persona?: PersonaContent;
+	prompt: Tier2Report["meta"]["prompt"];
 	scenarios: Scenario[];
 	samples: number;
 	/** true なら skip を書いたシナリオも回す。 */
@@ -327,11 +337,15 @@ export const runTier2 = async (opts: Tier2Options): Promise<Tier2Report> => {
 			// サンプルごとに会話例を変え、特定の例に結果が引きずられないようにする。
 			const prompt = builder.build({
 				...input,
-				examples: selectExamples(opts.profile.examples, {
-					seed: `${scenario.id}:${i}`,
-					count: EXAMPLE_COUNT,
-					familiarity: input.relationship.familiarity,
-				}),
+				...(opts.persona ? { persona: opts.persona.text } : {}),
+				examples: selectExamples(
+					opts.persona?.examples ?? opts.profile.examples,
+					{
+						seed: `${scenario.id}:${i}`,
+						count: EXAMPLE_COUNT,
+						familiarity: input.relationship.familiarity,
+					},
+				),
 				opening: selectOpening(`${scenario.id}:${i}`),
 			});
 			const res = await router.generate({
@@ -418,6 +432,7 @@ export const runTier2 = async (opts: Tier2Options): Promise<Tier2Report> => {
 			judge_model: SONNET,
 			persona_hash: opts.personaHash,
 			source_commit: opts.sourceCommit,
+			prompt: opts.prompt,
 			scenario_count: targets.length,
 		},
 		scenarios: reports,
