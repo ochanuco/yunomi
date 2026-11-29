@@ -30,7 +30,7 @@
 	},
 	"devDependencies": {
 		"@cloudflare/config": "^0.32.0",
-		"@cloudflare/vitest-plugin": "1.8.3",
+		"@cloudflare/vitest-plugin": "1.9.0",
 		"@yunomi/admin": "workspace:*",
 		"drizzle-kit": "^0.31.11",
 		"typescript": "^7.0.2",
