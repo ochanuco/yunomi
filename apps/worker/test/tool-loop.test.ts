@@ -583,8 +583,14 @@ describe("オーナー以外", () => {
 });
 
 describe("ループの上限", () => {
-	const listCall = () =>
-		toolUse([{ name: "calendar_list_events", input: listInput }]);
+	// 同じ引数の繰り返しは実行しないので、往復の数を数える呼び出しは日をずらす。
+	const listCall = (_?: unknown, i = 0) =>
+		toolUse([
+			{
+				name: "calendar_list_events",
+				input: { ...listInput, to: `2026-10-${13 + i}T00:00:00+09:00` },
+			},
+		]);
 
 	it("往復の上限を超える呼び出しは実行せず、最後の 1 回で答えさせる", async () => {
 		const { stub, fake, calls } = await setup("round-limit");
@@ -651,6 +657,49 @@ describe("ループの上限", () => {
 		});
 		expect(res.audit.toolCalls).toHaveLength(MAX_TOOL_ROUNDS);
 		expect(calls).toHaveLength(MAX_TOOL_ROUNDS);
+	});
+
+	it("同じ道具を同じ引数でもう一度呼ばれたら実行せず、前の結果を返して言い直させる", async () => {
+		const { stub, fake, calls } = await setup("repeat-call");
+		fake.enqueueStep(
+			listCall(),
+			// キーの順が違っても同じ呼び出し
+			toolUse([
+				{
+					name: "calendar_list_events",
+					input: { to: listInput.to, from: listInput.from },
+				},
+			]),
+			final("予定はありません"),
+		);
+		const res = await stub.handleDiscordMessage(ask("予定を教えて"));
+
+		expect(res).toMatchObject({
+			action: "reply",
+			messages: [{ content: "予定はありません" }],
+		});
+		expect(calls).toHaveLength(1);
+		expect(res.audit.toolCalls).toHaveLength(1);
+		const repeated = lastToolResults(fake.stepRequests.at(-1))[0];
+		expect(repeated).toMatchObject({ isError: false });
+		expect(repeated?.body.status).toBe("already_called");
+		expect(typeof repeated?.body.previous_result).toBe("string");
+	});
+
+	it("引数が違えば同じ道具でも実行する", async () => {
+		const { stub, fake, calls } = await setup("different-args");
+		fake.enqueueStep(
+			listCall(),
+			toolUse([
+				{
+					name: "calendar_list_events",
+					input: { ...listInput, to: "2026-10-14T00:00:00+09:00" },
+				},
+			]),
+			final("2 日分見ました"),
+		);
+		await stub.handleDiscordMessage(ask("予定を教えて"));
+		expect(calls).toHaveLength(2);
 	});
 
 	it("待ち時間の上限を過ぎたら、次の呼び出しは実行しない", async () => {

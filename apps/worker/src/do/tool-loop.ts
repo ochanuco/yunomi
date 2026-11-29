@@ -88,6 +88,23 @@ export const toToolSpecs = (
 
 type ExecutedCall = { name: string; input: unknown; content: string };
 
+// キーの順を揃える。モデルが同じ引数を違う順で書いても、同じ呼び出しとして扱うため。
+const callKey = (name: string, input: unknown): string =>
+	`${name}:${JSON.stringify(input, (_, v: unknown) =>
+		v && typeof v === "object" && !Array.isArray(v)
+			? Object.fromEntries(
+					Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+				)
+			: v,
+	)}`;
+
+const repeatedContent = (previous: string): string =>
+	JSON.stringify({
+		status: "already_called",
+		note: "同じ道具を同じ引数で、このターンにもう呼んでいる。結果は変わらないので実行していない。前の結果で答えるか、引数を変えて呼ぶ。",
+		previous_result: previous,
+	});
+
 /**
  * 実行した道具の結果を、最後の user の発言の後ろに文字で足す。tool_use を含む履歴は tools なしでは送れないので、
  * 道具を渡さずに最終応答だけを求めるときは、結果を本文に移す。
@@ -141,6 +158,8 @@ export const runToolLoop = async (
 	const messages: StepMessage[] = [...args.messages];
 	const toolCalls: ToolCallRecord[] = [];
 	const executed: ExecutedCall[] = [];
+	// 同じ呼び出しの繰り返しで往復の上限を使い切らないよう、ターンの中では一度だけ実行する。
+	const seen = new Map<string, string>();
 	const wallStarted = Date.now();
 	const deadline = now().getTime() + TOOL_LOOP_TIMEOUT_MS;
 	let usage: Usage = {
@@ -221,6 +240,16 @@ export const runToolLoop = async (
 					});
 					continue;
 				}
+				const key = callKey(call.name, call.input);
+				const previous = seen.get(key);
+				if (previous !== undefined) {
+					results.push({
+						toolCallId: call.id,
+						content: repeatedContent(previous),
+						isError: false,
+					});
+					continue;
+				}
 				const handled = await capabilities.gate.handle(
 					{ name: call.name, input: call.input },
 					{
@@ -242,6 +271,7 @@ export const runToolLoop = async (
 					input: call.input,
 					content: handled.content,
 				});
+				seen.set(key, handled.content);
 				results.push({
 					toolCallId: call.id,
 					content: handled.content,
