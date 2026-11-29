@@ -81,7 +81,7 @@ export const formatStatus = (
 	rels: RelationshipView[],
 ): string => {
 	const lines = [
-		`partner   ${s.partner_id} (${s.env}, profile v${s.profile_version})`,
+		`partner   ${s.partner_id} (${s.env}, profile schema v${s.profile_schema_version})`,
 	];
 	if (s.state) {
 		lines.push(

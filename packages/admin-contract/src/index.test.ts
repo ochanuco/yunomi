@@ -76,7 +76,7 @@ describe("admin-contract schemas", () => {
 			v.safeParse(StatusResponseSchema, {
 				partner_id: "yukarin",
 				env: "development",
-				profile_version: 1,
+				profile_schema_version: 1,
 				state: null,
 				counts: { facts: 0, pending_candidates: 0 },
 				last_audit_at: null,

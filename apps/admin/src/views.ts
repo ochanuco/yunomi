@@ -200,7 +200,7 @@ export const renderStatus = (
 		kv([
 			["partner", s.partner_id],
 			["env", s.env],
-			["profile version", String(s.profile_version)],
+			["profile schema", String(s.profile_schema_version)],
 			["facts", String(s.counts.facts)],
 			["pending candidates", String(s.counts.pending_candidates)],
 			["最後の audit (JST)", jst(s.last_audit_at)],
