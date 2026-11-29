@@ -1,4 +1,6 @@
+import { turnOutput } from "@yunomi/conversation";
 import type { LLMCallObserver, LLMCallRecord, StepMessage } from "@yunomi/llm";
+import type { PersonaRef } from "./persona-source.ts";
 
 /** Langfuse へ送るのに要る binding。どれか欠けていれば送らない。 */
 export type LangfuseEnv = {
@@ -63,6 +65,8 @@ export type TurnTraceMeta = {
 	/** ターンに入った発言。root の観測の input になる。 */
 	input: unknown;
 	startedAt: number;
+	/** このターンで使った人格の版。 */
+	persona?: PersonaRef;
 };
 
 type AnyValue =
@@ -131,6 +135,24 @@ const messageView = (m: StepMessage): unknown => {
 	if (m.role === "tool_results") return { role: "tool", results: m.results };
 	return m;
 };
+
+/** Langfuse の画面で、generation を使った prompt の版にひも付ける。同梱の版で話したときは付けない。 */
+const promptAttributes = (
+	rec: LLMCallRecord,
+	persona: PersonaRef | undefined,
+): Attribute[] =>
+	persona?.source === "langfuse" &&
+	persona.version !== null &&
+	// 人格を system に入れるのは会話の返事の呼び出しだけで、入口の判定や記憶の抽出は入れない。
+	rec.request.output.name === turnOutput.name
+		? [
+				str("langfuse.observation.prompt.name", persona.name),
+				{
+					key: "langfuse.observation.prompt.version",
+					value: { intValue: String(persona.version) },
+				},
+			]
+		: [];
 
 const generationName = (rec: LLMCallRecord): string =>
 	`${rec.request.output.name}${rec.kind === "step" ? ".step" : ""}`;
@@ -237,6 +259,12 @@ export class TurnTrace {
 			str("langfuse.trace.metadata.channel_id", m.channelId),
 			str("langfuse.trace.metadata.event_id", m.eventId),
 			str("langfuse.trace.metadata.message_id", m.messageId),
+			...(m.persona
+				? [
+						str("langfuse.trace.metadata.prompt_source", m.persona.source),
+						str("langfuse.trace.metadata.persona_hash", m.persona.personaHash),
+					]
+				: []),
 		];
 		const root: OtlpSpan = {
 			traceId: this.traceId,
@@ -262,7 +290,11 @@ export class TurnTrace {
 				kind: SPAN_KIND_CLIENT,
 				startTimeUnixNano: nanos(rec.startedAt),
 				endTimeUnixNano: nanos(Math.max(rec.endedAt, rec.startedAt)),
-				attributes: [...common, ...generationAttributes(rec)],
+				attributes: [
+					...common,
+					...generationAttributes(rec),
+					...promptAttributes(rec, m.persona),
+				],
 				status: rec.result.ok
 					? { code: STATUS_OK }
 					: { code: STATUS_ERROR, message: rec.result.error.type },

@@ -35,6 +35,7 @@ import {
 	newId,
 	type PartnerProfile,
 	type PartnerState,
+	type PersonaContent,
 	type Result,
 	resolveInterests,
 	resolveOpinions,
@@ -77,6 +78,8 @@ export type OtherPartner = {
 export type TurnDeps = {
 	store: DoStore;
 	profile: PartnerProfile;
+	/** 人格の本文と会話例。未指定なら profile から描画した同梱の版を使う。 */
+	persona?: PersonaContent;
 	partnerUserId: string;
 	/** bot の user id が分かっている、自分以外のパートナー。空ならひとりでいるときと同じに振る舞う。 */
 	otherPartners?: readonly OtherPartner[];
@@ -532,7 +535,8 @@ export const runTurn = async (
 	const othersInLog = otherPartnersInLog(deps, recent, msg);
 	const prompt = new PromptBuilder().build({
 		profile,
-		examples: selectExamples(profile.examples, {
+		...(deps.persona ? { persona: deps.persona.text } : {}),
+		examples: selectExamples(deps.persona?.examples ?? profile.examples, {
 			seed: msg.messageId,
 			count: EXAMPLE_COUNT,
 			familiarity: rel0.relationship.familiarity,

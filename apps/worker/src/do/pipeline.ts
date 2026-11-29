@@ -2,6 +2,7 @@ import type { BodyIntent, BodyState } from "@yunomi/core";
 import type { LLMCallObserver } from "@yunomi/llm";
 import type { GatewayResponse, InboundMessage } from "@yunomi/protocol";
 import type { DecisionReason, TurnAuditData } from "../audit.ts";
+import type { ResolvedPersona } from "../persona-source.ts";
 import type { RecentMessage } from "./store.ts";
 
 export type TurnOutcome = {
@@ -25,6 +26,8 @@ export type Pipeline = (
 	msg: InboundMessage,
 	onEngaged?: () => void,
 	observer?: LLMCallObserver,
+	/** ターンの初めに決めた人格。trace に載せた版と prompt に入れる版をそろえるため、呼び手が渡す。 */
+	persona?: ResolvedPersona,
 ) => Promise<TurnOutcome>;
 
 export const inboundSummary = (

@@ -11,6 +11,7 @@ import { externalServiceUnavailable, ok } from "@yunomi/core";
 import { FakeLLMProvider, HAIKU, ModelRouter } from "@yunomi/llm";
 import { describe, expect, it } from "vitest";
 import { type LangfuseConfig, langfuseConfig } from "../src/langfuse.ts";
+import { PersonaSource } from "../src/persona-source.ts";
 import { inbound, partnerStub } from "./helpers.ts";
 import { final, meta, toolUse, turnResponse } from "./llm-fixtures.ts";
 
@@ -212,6 +213,73 @@ describe("Langfuse への trace", () => {
 			expect(attr(span, "langfuse.session.id")).toBe("yukarin:c1");
 			expect(attr(span, "langfuse.user.id")).toBe("u1");
 		}
+	});
+
+	it("Langfuse から取った人格で話したターンは、返事の generation を prompt の版にひも付ける", async () => {
+		const lf = fakeLangfuse();
+		const { stub, fake, flush } = await setup("lf-persona", config(lf.fetchFn));
+		const promptFetch = (async () =>
+			Response.json({
+				name: "persona/yukarin",
+				version: 7,
+				type: "text",
+				prompt: "## 取得した人格\nLangfuse の本文",
+				config: {
+					schema_version: 1,
+					persona_hash: "abcdef012345",
+					source_commit: "abc123",
+					examples: [],
+				},
+			})) as typeof fetch;
+		await runInDurableObject(stub, async (o, state) => {
+			o.persona = new PersonaSource({
+				partnerId: "yukarin",
+				bundled: o.persona.current(),
+				sql: state.storage.sql,
+				langfuse: config(promptFetch),
+				now: () => T0.getTime(),
+				background: () => {},
+			});
+			await o.persona.refresh();
+		});
+		fake.enqueue(replyOk("こんにちは"));
+		await stub.handleDiscordMessage(ask());
+		await flush();
+
+		const spans = spansOf(lf.sent[0]?.body as OtlpBody);
+		const root = spans.find((s) => s.parentSpanId === undefined);
+		const gen = spans.find((s) => s.name === "turn_response");
+		expect(attr(gen, "langfuse.observation.prompt.name")).toBe(
+			"persona/yukarin",
+		);
+		expect(attr(gen, "langfuse.observation.prompt.version")).toBe("7");
+		expect(attr(root, "langfuse.observation.prompt.name")).toBeUndefined();
+		expect(attr(root, "langfuse.trace.metadata.prompt_source")).toBe(
+			"langfuse",
+		);
+		expect(attr(root, "langfuse.trace.metadata.persona_hash")).toBe(
+			"abcdef012345",
+		);
+		const input = JSON.parse(String(attr(gen, "langfuse.observation.input")));
+		expect(input.system[0]).toContain("Langfuse の本文");
+		expect(input.system[0]).not.toContain("## Yunomi 上の人格");
+	});
+
+	it("同梱の版で話したターンは prompt にひも付けず、出どころと hash だけを載せる", async () => {
+		const lf = fakeLangfuse();
+		const { stub, fake, flush } = await setup("lf-bundled", config(lf.fetchFn));
+		fake.enqueue(replyOk("こんにちは"));
+		await stub.handleDiscordMessage(ask());
+		await flush();
+
+		const spans = spansOf(lf.sent[0]?.body as OtlpBody);
+		const root = spans.find((s) => s.parentSpanId === undefined);
+		const gen = spans.find((s) => s.name === "turn_response");
+		expect(attr(gen, "langfuse.observation.prompt.name")).toBeUndefined();
+		expect(attr(root, "langfuse.trace.metadata.prompt_source")).toBe("bundled");
+		expect(attr(root, "langfuse.trace.metadata.persona_hash")).toMatch(
+			/^[0-9a-f]{12}$/,
+		);
 	});
 
 	it("道具のループは、往復ごとの generation を同じ trace に並べる", async () => {
