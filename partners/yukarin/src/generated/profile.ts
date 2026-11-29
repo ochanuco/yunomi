@@ -163,6 +163,7 @@ export const yukarinProfile: PartnerProfile = {
 		"github_read": "auto",
 		"web_read": "auto",
 		"home_read": "auto",
+		"lifelog_read": "auto",
 		"goal_write": "auto",
 		"watch_write": "auto",
 		"work_request": "auto"

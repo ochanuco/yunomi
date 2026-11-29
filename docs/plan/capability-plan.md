@@ -29,6 +29,7 @@
 | CE7 | 「#176 って何だっけ？」と聞くと、Yukarin が GitHub の Issue / PR を読んで答える | CE3 |
 | CE8 | URL を貼って中身を聞くと、Yukarin がそのページを読んで答える | CE3 |
 | CE10 | 「もう家？」「スマホの電池どれくらい？」と聞くと、Yukarin が Home Assistant の状態を見て答える | CE3 |
+| CE11 | 「最近どう？」と話すと、Yukarin が夜更かしや睡眠不足、しばらく自転車に乗っていないことなどを持ち出す | CE3 |
 
 ### CE1. 道具の契約と gate
 
@@ -96,6 +97,15 @@ private repo の中身を残さないよう、Audit の summary には `owner/re
 
 Home Assistant はログインの失敗が続くと送信元の IP を ban する（`http.ip_ban_enabled`）。cloudflared 経由では送信元がスマホアプリと同じ cloudflared のコンテナに見えるため、token の誤りで ban されるとスマホアプリも締め出される。token を登録したら、まず 1 回だけ呼んで 200 を確かめる。
 
+### CE11. ライフログを読む（lifelog）
+
+- 技術範囲: `packages/capabilities` に道具 `lifelog_recent`（カテゴリ `lifelog_read`、`auto`）と lifelog の adapter を足す。lifelog は chabashira の Worker（`https://lifelog.chanu.co`）で、BigQuery の mart を D1 に写したものを MCP（`POST /mcp`、状態を持たない Streamable HTTP）で読むだけの道具として出す。yunomi は BigQuery を読まない。入力は取らず、MCP の `events`（直近 7 日）と `morning`（今日）を並行に `tools/call` で呼ぶ。認証は Cloudflare Access のサービストークン（secret `LIFELOG_ACCESS_CLIENT_ID` / `LIFELOG_ACCESS_CLIENT_SECRET`）を `CF-Access-Client-Id` / `CF-Access-Client-Secret` で送る。`LIFELOG_URL` は var。返す項目は、できごと（日付、種類、そのまま話に使える 1 文、続いた日数）、最後に自転車に乗った日とそこからの日数、今朝の HRV・安静時心拍・睡眠時間とそれぞれのふだん、入眠と起床の日時。待ち時間は 10 秒。URL とサービストークンの 3 つがそろっているときだけ、ほかの道具とは独立に登録する。`TOOLS_BLOCK` への使い方の追記、`partners/yukarin/profile.yaml` の `capability_defaults` への `lifelog_read: auto` の追加。
+- 失敗の扱い: Access の 401 / 403 は再試行しない `ExternalServiceUnavailable`、5xx・タイムアウト・通信の失敗は再試行できる `ExternalServiceUnavailable`、429 は `RateLimited`、MCP の道具の失敗と想定と違う中身は `ExternalServiceUnavailable` にする。
+- 非ゴール: 書き込み、日数や種類の指定、ライフログをきっかけに自分から話しかけること、体の値からの診断。
+- Done: `fetch` を差し替えたテストで、成功、今朝の記録が無いとき、403、5xx、通信の失敗、MCP の道具の失敗、想定と違う中身、Access のヘッダーと JSON-RPC の本文が扱える。ほかの道具の認証情報がない組み立てでも `lifelog_recent` が登録される。prod で「最近どう？」にできごとつきで答えられる。
+
+Audit の summary にはできごとの件数と今朝の記録の有無だけを書き、体の値は書かない。
+
 ## Issue 一覧
 
 番号は計画上の ID。右端の列が GitHub Issue の番号。
@@ -117,6 +127,7 @@ Home Assistant はログインの失敗が続くと送信元の IP を ban す�
 | W01 | CE8 | URL のページを読む道具 `web_fetch` と chatsumi の adapter、組み立て、secret の登録 | C07 | - | #178 |
 | A01 | CE10 | 家の状態を読む道具 `home_state` と Home Assistant の adapter、組み立て | C07 | A02 と並行 | #213 |
 | A02 | CE10 | Home Assistant の token の発行、読む entity の選定、secret の登録、prod での通しの確認 | なし（通しの確認は A01） | A01 と並行 | #214 |
+| L01 | CE11 | ライフログを読む道具 `lifelog_recent` と lifelog の adapter、組み立て、secret の登録 | C07 | - | - |
 
 C08 と P02 の Google Cloud の設定、A02 の Home Assistant の設定はオーナーが行う。yunomi の Issue はその進捗を追い、secret の登録と prod での通しの確認を Done とする。
 

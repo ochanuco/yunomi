@@ -17,6 +17,7 @@ export const instance = {
 	// github_read が repo を省略されたときに読む repo。
 	githubDefaultRepo: "ochanuco/yunomi",
 	chatsumiUrl: "https://chatsumi.chanu.co",
+	lifelogUrl: "https://lifelog.chanu.co",
 	ochokoUrl: "https://ochoko.chanu.co",
 	// LLM の呼び出しの trace の送り先（oci01 の Langfuse）。
 	langfuseUrl: "https://langfuse.chanu.co",
