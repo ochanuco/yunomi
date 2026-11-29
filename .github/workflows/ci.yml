@@ -17,4 +17,5 @@ jobs:
   ci:
     uses: ochanuco/.github/.github/workflows/pnpm.yml@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
     with:
-      run: pnpm turbo typecheck lint test
+      # deploy と同じ cf build を PR でも通す。依存の更新で build だけが壊れると、main へのマージ後の deploy で初めて落ちるため
+      run: pnpm turbo typecheck lint test build
