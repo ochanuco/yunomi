@@ -7,7 +7,6 @@ import { scenariosDir } from "./scenario.ts";
 
 export type EvalPartner = {
 	profile: PartnerProfile;
-	profileVersion: string;
 	scenariosDir: string;
 };
 
@@ -17,12 +16,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const EVAL_PARTNERS: Record<PartnerId, EvalPartner> = {
 	yukarin: {
 		profile: yukarin.yukarinProfile,
-		profileVersion: yukarin.profileVersion,
 		scenariosDir,
 	},
 	akarin: {
 		profile: akarin.akarinProfile,
-		profileVersion: akarin.profileVersion,
 		scenariosDir: join(root, "scenarios-akarin"),
 	},
 };

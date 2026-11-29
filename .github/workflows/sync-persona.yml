@@ -1,0 +1,43 @@
+name: sync-persona
+
+# 人格の文面を Langfuse の Text Prompt に新しい版として送り、development の label を付ける。
+# production への付け替えはここでは行わない。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "partners/**"
+      - "packages/conversation/src/prompt-builder.ts"
+      - "packages/core/src/persona.ts"
+      - "apps/worker/src/persona-sync.ts"
+      - "apps/worker/scripts/sync-persona.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-persona
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
+      - name: sync
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SA_DEPLOY }}
+          LANGFUSE_URL: https://langfuse.chanu.co
+        run: op run --env-file=.github/deploy/persona-sync.env.op -- node apps/worker/scripts/sync-persona.ts

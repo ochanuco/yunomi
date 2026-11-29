@@ -7,12 +7,11 @@ import {
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import {
-	computeProfileVersion,
 	generatedPath,
 	loadProfile,
 	renderGenerated,
 } from "../scripts/build.ts";
-import { profileVersion, yukarinProfile } from "./index.ts";
+import { yukarinProfile } from "./index.ts";
 
 describe("yukarin profile", () => {
 	it("生成物が profile.yaml / identity から最新である", () => {
@@ -49,24 +48,6 @@ describe("yukarin profile", () => {
 		const shizuku = toAivoiceValues(ir, voice, "shizuku");
 		expect(shizuku?.preset).toBe("結月 ゆかり（雫）");
 		expect(shizuku?.presetOverrides).toEqual({});
-	});
-
-	it("版数は内容が変わると変わり、同じ内容なら変わらない", () => {
-		const p = loadProfile();
-		expect(computeProfileVersion(p)).toBe(profileVersion);
-		expect(computeProfileVersion({ ...p })).toBe(profileVersion);
-		expect(
-			computeProfileVersion({
-				...p,
-				identity: { ...p.identity, yunomi: `${p.identity.yunomi}!` },
-			}),
-		).not.toBe(profileVersion);
-		expect(
-			computeProfileVersion({
-				...p,
-				speech: { ...p.speech, casualization_limit: 0.9 },
-			}),
-		).not.toBe(profileVersion);
 	});
 
 	it("会話例はどの場面にも 3 件以上ある（親しさで解禁する sulk は 2 件以上）", () => {

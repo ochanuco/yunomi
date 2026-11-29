@@ -1253,5 +1253,3 @@ export const yukarinProfile: PartnerProfile = {
 		}
 	]
 };
-
-export const profileVersion = "46e1e91d7d14";
