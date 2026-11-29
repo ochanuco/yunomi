@@ -120,7 +120,7 @@ export async function handleAdminApi(
 			return json({
 				partner_id: partnerId,
 				env: env.YUNOMI_ENV,
-				profile_version: profile.schema_version,
+				profile_schema_version: profile.schema_version,
 				state: state && {
 					mood: state.mood,
 					energy: state.energy,

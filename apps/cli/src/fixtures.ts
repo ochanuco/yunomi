@@ -15,7 +15,7 @@ import type {
 export const status: StatusResponse = {
 	partner_id: "yukarin",
 	env: "development",
-	profile_version: 1,
+	profile_schema_version: 1,
 	state: {
 		mood: 0.3,
 		energy: 0.5,

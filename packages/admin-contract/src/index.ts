@@ -21,7 +21,7 @@ export type PartnerStateView = {
 export type StatusResponse = {
 	partner_id: string;
 	env: string;
-	profile_version: number;
+	profile_schema_version: number;
 	/** 初回のターンを処理するまでは null。 */
 	state: PartnerStateView | null;
 	counts: {
@@ -319,7 +319,7 @@ export const PartnerStateViewSchema: v.GenericSchema<PartnerStateView> =
 export const StatusResponseSchema: v.GenericSchema<StatusResponse> = v.object({
 	partner_id: str,
 	env: str,
-	profile_version: num,
+	profile_schema_version: num,
 	state: nullable(PartnerStateViewSchema),
 	counts: v.object({ facts: num, pending_candidates: num }),
 	last_audit_at: nullable(str),
