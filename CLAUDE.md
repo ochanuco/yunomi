@@ -7,7 +7,7 @@ yunomi の範囲は記憶と人格、Talking（会話・VC・声）。Working（
 ## コマンド
 
 - `pnpm install`
-- `pnpm turbo typecheck lint test`: PR 前に必ず通す
+- `pnpm turbo typecheck lint test build`: PR 前に必ず通す（CI も同じものを回す）
 - `pnpm turbo build` / `pnpm turbo eval`
 - `pnpm format`: Biome で整形（lint も Biome）
 - 個別パッケージ: `pnpm --filter @yunomi/worker <script>`
