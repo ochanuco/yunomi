@@ -122,6 +122,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["greeting-mention", "cannot-do"]),
 			samples: 3,
 			now: () => new Date("2026-01-01T00:00:00Z"),
@@ -189,6 +195,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["open-loop-interview", "open-loop-chitchat"]),
 			samples: 3,
 		});
@@ -234,6 +246,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["opinion-pressure"]),
 			samples: 5,
 		});
@@ -263,6 +281,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["opinion-pressure"]),
 			samples: 3,
 		});
@@ -290,6 +314,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["interest-games"]),
 			samples: 2,
 		});
@@ -309,6 +339,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["interest-games"]),
 			samples: 4,
 		});
@@ -332,6 +368,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["memory-from-other-conversation"]),
 			samples: 3,
 		});
@@ -367,6 +409,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["first-person-question"]),
 			samples: 3,
 		});
@@ -387,6 +435,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["first-person-question"]),
 			samples: 3,
 		});
@@ -410,6 +464,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["overheard-acknowledged"]),
 			samples: 3,
 		});
@@ -433,6 +493,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["overheard-acknowledged"]),
 			samples: 3,
 		});
@@ -454,6 +520,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["recall-old-topic"]),
 			samples: 3,
 		});
@@ -468,6 +540,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["recall-old-topic"]),
 			samples: 3,
 		});
@@ -491,6 +569,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["recall-unrelated"]),
 			samples: 3,
 		});
@@ -506,6 +590,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["recall-faded-memory"]).map((s) => ({
 				...s,
 				skip: "まだ回せない",
@@ -525,6 +615,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["recall-faded-memory"]).map((s) => ({
 				...s,
 				skip: "まだ回せない",
@@ -549,6 +645,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["greeting-mention"]),
 			samples: 2,
 		});
@@ -571,6 +673,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["open-loop-interview"]),
 			samples: 2,
 		});
@@ -592,6 +700,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["backchannel-un"]),
 			samples: 1,
 		});
@@ -614,6 +728,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["backchannel-un"]),
 			samples: 5,
 		});
@@ -633,6 +753,12 @@ describe("Tier 2 runner（Fake provider）", () => {
 			profile: yukarinProfile,
 			personaHash: "test",
 			sourceCommit: null,
+			prompt: {
+				source: "bundled",
+				name: "persona/yukarin",
+				version: null,
+				label: null,
+			},
 			scenarios: pick(["greeting-mention"]),
 			samples: 2,
 		});
@@ -663,7 +789,7 @@ describe("Tier 2 CLI（Fake provider）", () => {
 			log: (m) => logs.push(m),
 			...over,
 		};
-		return { d, logs, outDir, keys };
+		return { d, logs, outDir, keys, fake };
 	};
 	const args = [
 		"--samples",
@@ -711,5 +837,82 @@ describe("Tier 2 CLI（Fake provider）", () => {
 		expect(await main(["--scenario", "nope"], bad.d)).toBe(2);
 		expect(await main(["--partner", "nobody"], bad.d)).toBe(2);
 		expect(readdirSync(bad.outDir)).toEqual([]);
+	});
+
+	const langfuseEnv = {
+		ANTHROPIC_API_KEY: "test-key",
+		LANGFUSE_URL: "https://langfuse.example.com",
+		LANGFUSE_PUBLIC_KEY: "pk",
+		LANGFUSE_SECRET_KEY: "sk",
+		LANGFUSE_ACCESS_CLIENT_ID: "id",
+		LANGFUSE_ACCESS_CLIENT_SECRET: "secret",
+	};
+
+	it("--prompt-version で Langfuse の人格の版を読み、その本文で回して報告に版を残す", async () => {
+		const seen: URL[] = [];
+		const { d, outDir, fake } = deps({
+			env: langfuseEnv,
+			fetch: (async (input: string | URL | Request) => {
+				seen.push(new URL(String(input)));
+				return Response.json({
+					name: "persona/yukarin",
+					version: 7,
+					type: "text",
+					prompt: "## Langfuse の人格\n本文",
+					config: {
+						schema_version: 1,
+						persona_hash: "abcdef012345",
+						source_commit: "abc123",
+						examples: [],
+					},
+				});
+			}) as typeof fetch,
+		});
+		expect(await main([...args, "--prompt-version", "7"], d)).toBe(0);
+		expect(seen[0]?.pathname).toBe("/api/public/v2/prompts/persona%2Fyukarin");
+		expect(seen[0]?.searchParams.get("version")).toBe("7");
+		expect(fake.requests[0]?.system[0]?.text).toContain("## Langfuse の人格");
+		const [file] = readdirSync(outDir);
+		const json = JSON.parse(readFileSync(join(outDir, file ?? ""), "utf8"));
+		expect(json.meta.persona_hash).toBe("abcdef012345");
+		expect(json.meta.prompt).toEqual({
+			source: "langfuse",
+			name: "persona/yukarin",
+			version: 7,
+			label: null,
+		});
+	});
+
+	it("版の指定が無ければ同梱の版で回し、報告にそう残す", async () => {
+		const { d, outDir } = deps();
+		expect(await main(args, d)).toBe(0);
+		const [file] = readdirSync(outDir);
+		const json = JSON.parse(readFileSync(join(outDir, file ?? ""), "utf8"));
+		expect(json.meta.prompt).toMatchObject({
+			source: "bundled",
+			version: null,
+		});
+	});
+
+	it("版を読めない・接続情報が無い・指定が重なるときは 2 で終える", async () => {
+		const missing = deps();
+		expect(
+			await main([...args, "--prompt-label", "production"], missing.d),
+		).toBe(2);
+		const both = deps({ env: langfuseEnv });
+		expect(
+			await main(
+				[...args, "--prompt-label", "production", "--prompt-version", "1"],
+				both.d,
+			),
+		).toBe(2);
+		const down = deps({
+			env: langfuseEnv,
+			fetch: (async () => new Response("no", { status: 404 })) as typeof fetch,
+		});
+		expect(await main([...args, "--prompt-label", "production"], down.d)).toBe(
+			2,
+		);
+		expect(readdirSync(down.outDir)).toEqual([]);
 	});
 });

@@ -2,6 +2,7 @@ import {
 	type ConversationExample,
 	conversationExampleSchema,
 	type PersonaContent,
+	personaPromptSchema,
 } from "@yunomi/core";
 import * as v from "valibot";
 import { LANGFUSE_TIMEOUT_MS, type LangfuseConfig } from "./langfuse.ts";
@@ -25,21 +26,6 @@ export const personaPromptName = (partnerId: string): string =>
 
 export const personaLabel = (environment: string): string =>
 	environment === "production" ? "production" : "development";
-
-const personaConfigSchema = v.object({
-	schema_version: v.literal(1),
-	persona_hash: v.pipe(v.string(), v.nonEmpty()),
-	source_commit: v.pipe(v.string(), v.nonEmpty()),
-	examples: v.array(conversationExampleSchema),
-});
-
-const promptResponseSchema = v.object({
-	name: v.string(),
-	version: v.pipe(v.number(), v.integer()),
-	type: v.literal("text"),
-	prompt: v.pipe(v.string(), v.nonEmpty()),
-	config: personaConfigSchema,
-});
 
 const storedExamplesSchema = v.array(conversationExampleSchema);
 
@@ -146,7 +132,7 @@ export class PersonaSource {
 				});
 				return;
 			}
-			const parsed = v.safeParse(promptResponseSchema, await res.json());
+			const parsed = v.safeParse(personaPromptSchema, await res.json());
 			if (!parsed.success) {
 				console.warn("persona prompt has unexpected shape", {
 					name: this.#name,

@@ -7,22 +7,95 @@ import {
 	DEFAULT_PARTNER_ID,
 	isPartnerId,
 	PARTNER_IDS,
+	type PartnerId,
+	type PersonaContent,
 	personaHash,
 } from "@yunomi/core";
 import { ClaudeProvider, type Env, type LLMProvider } from "@yunomi/llm";
 import { EVAL_PARTNERS } from "./partners.ts";
+import { fetchPersonaPrompt, langfuseConnection } from "./persona-prompt.ts";
 import { loadScenarios } from "./scenario.ts";
-import { formatSummary, runTier2 } from "./tier2.ts";
+import { formatSummary, runTier2, type Tier2Options } from "./tier2.ts";
 
 export const defaultOutDir = join(
 	dirname(fileURLToPath(import.meta.url)),
 	"../out",
 );
 
+type ResolvedPersona = {
+	personaHash: string;
+	persona?: PersonaContent;
+	prompt: Tier2Options["prompt"];
+};
+
+/**
+ * --prompt-label か --prompt-version があれば Langfuse の人格の版で回す。無ければ同梱の版。
+ * 読めないときは null を返し、呼び手は引数の誤りとして終える。
+ */
+const resolvePersona = async (
+	values: { "prompt-label"?: string; "prompt-version"?: string },
+	partnerId: PartnerId,
+	deps: CliDeps,
+	log: (m: string) => void,
+): Promise<ResolvedPersona | null> => {
+	const label = values["prompt-label"];
+	const versionArg = values["prompt-version"];
+	const name = `persona/${partnerId}`;
+	if (label === undefined && versionArg === undefined) {
+		const { profile } = EVAL_PARTNERS[partnerId];
+		return {
+			personaHash: await personaHash({
+				text: renderPersona(profile),
+				examples: profile.examples,
+			}),
+			prompt: { source: "bundled", name, version: null, label: null },
+		};
+	}
+	if (label !== undefined && versionArg !== undefined) {
+		log("--prompt-label と --prompt-version はどちらか 1 つ");
+		return null;
+	}
+	const version = versionArg === undefined ? undefined : Number(versionArg);
+	if (version !== undefined && (!Number.isInteger(version) || version < 1)) {
+		log("--prompt-version は 1 以上の整数");
+		return null;
+	}
+	const conn = langfuseConnection(deps.env);
+	if (!conn.ok) {
+		log(`Langfuse の接続情報が未設定: ${conn.missing.join(", ")}`);
+		return null;
+	}
+	const r = await fetchPersonaPrompt(
+		conn.value,
+		partnerId,
+		version === undefined ? { label: label as string } : { version },
+		deps.fetch,
+	);
+	if (!r.ok) {
+		log(`${name} を読めない: ${r.error}`);
+		return null;
+	}
+	log(
+		`${name} v${r.value.version}（hash ${r.value.config.persona_hash}）で回す`,
+	);
+	return {
+		personaHash: r.value.config.persona_hash,
+		persona: { text: r.value.prompt, examples: r.value.config.examples },
+		prompt: {
+			source: "langfuse",
+			name: r.value.name,
+			version: r.value.version,
+			label: label ?? null,
+		},
+	};
+};
+
 export type CliDeps = {
 	/** テストでは Fake を返す。実行時の既定は ClaudeProvider。 */
 	createProvider: (apiKey: string) => LLMProvider;
 	env: Record<string, string | undefined>;
+	/** テストが Langfuse を差し替える。 */
+	fetch?: typeof fetch;
 	outDir?: string;
 	scenariosDir?: string;
 	now?: () => Date;
@@ -48,6 +121,8 @@ export const main = async (argv: string[], deps: CliDeps): Promise<number> => {
 		strict?: boolean;
 		scenario?: string[];
 		partner?: string;
+		"prompt-label"?: string;
+		"prompt-version"?: string;
 	};
 	try {
 		({ values } = parseArgs({
@@ -58,6 +133,8 @@ export const main = async (argv: string[], deps: CliDeps): Promise<number> => {
 				strict: { type: "boolean" },
 				scenario: { type: "string", multiple: true },
 				partner: { type: "string" },
+				"prompt-label": { type: "string" },
+				"prompt-version": { type: "string" },
 			},
 		}));
 	} catch (e) {
@@ -103,14 +180,14 @@ export const main = async (argv: string[], deps: CliDeps): Promise<number> => {
 		}
 	}
 
+	const persona = await resolvePersona(values, partnerId, deps, log);
+	if (persona === null) return 2;
+
 	const report = await runTier2({
 		provider: deps.createProvider(apiKey),
 		env,
 		profile: partner.profile,
-		personaHash: await personaHash({
-			text: renderPersona(partner.profile),
-			examples: partner.profile.examples,
-		}),
+		...persona,
 		sourceCommit: deps.env.GITHUB_SHA ?? null,
 		scenarios,
 		samples,

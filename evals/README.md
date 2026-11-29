@@ -34,6 +34,10 @@ ANTHROPIC_API_KEY=... pnpm --filter @yunomi/evals eval:tier2 -- --samples 5 --en
 | `--env` | development | プロファイルの環境。応答は dev / prod とも Sonnet で生成する |
 | `--scenario <id>` | 全件 | 対象を絞る（複数指定可） |
 | `--strict` | なし | 閾値違反があるとき終了コード 1 |
+| `--prompt-label <label>` | なし | Langfuse の人格の版を label（`production` など）で読み、その本文と会話例で回す |
+| `--prompt-version <n>` | なし | Langfuse の人格の版を番号で読んで回す。`--prompt-label` とどちらか 1 つ |
+
+`--prompt-label` と `--prompt-version` は `LANGFUSE_URL`、`LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY`、`LANGFUSE_ACCESS_CLIENT_ID`、`LANGFUSE_ACCESS_CLIENT_SECRET` を読む（prompt を読める API キー）。どちらも無ければ、`partners/` から描画した同梱の版で回す。報告の `meta.prompt` に出どころと版、`meta.persona_hash` に回した人格の hash が入る。版ごとの結果は、報告の JSON を `meta.prompt.version` で並べて比べる。
 
 応答は `ModelRouter` 経由で生成し、judge は Sonnet（`claude-sonnet-5-5`）で構造化出力を得る。
 結果は `evals/out/tier2-<timestamp>.json`（gitignore 済み）に書き、要約表を標準出力に出す。
