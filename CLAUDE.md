@@ -23,6 +23,7 @@ yunomi の範囲は記憶と人格、Talking（会話・VC・声）。Working（
 - `apps/relay`: `@yunomi/relay`（yunomi-relay）。Worker が持てない Discord Gateway への常時接続を Home で持ち、中継だけをする（discord.js、`tsx` で直接実行）
 - `apps/voice`: `@yunomi/voice`（yunomi-voice）。VC の声の会話を持つ器官。yunomi-box で ochoko・kukicha の隣に動き、VC への出入り、再生、持ち主の声の聞き取りを受け持つ（パートナーの bot で Gateway にもう 1 本つなぐ。`tsx` で直接実行）
 - `partners/yukarin`: `@yunomi/partner-yukarin`。Yukarin の人格本文とプロファイル。`identity/`・`profile.yaml`・`examples.yaml` は mizuya の Working も読む
+- 人格の文面（identity、話し方、価値観・境界、会話例）は Langfuse の Text Prompt `persona/<partner_id>` でも配る（ADR 0002）。main へのマージで `sync-persona` が development の版を作り、本番へは `promote-persona` を手動で実行して、Tier 2 の要約を見て承認する。急ぎの巻き戻しは Langfuse の画面で production を前の版へ移す
 - `evals`: `@yunomi/evals`。persona eval（Tier 1 は `pnpm turbo test`、Tier 2 は `pnpm turbo eval`）
 
 ## コーディング規約
