@@ -12,7 +12,6 @@ import {
 	externalServiceUnavailable,
 	ok,
 	type Result,
-	validationFailed,
 } from "@yunomi/core";
 import {
 	type ChatMessage,
@@ -87,6 +86,35 @@ export const toToolSpecs = (
 		inputSchema: toStructuredJsonSchema(def.input),
 	}));
 
+type ExecutedCall = { name: string; input: unknown; content: string };
+
+/**
+ * 実行した道具の結果を、最後の user の発言の後ろに文字で足す。tool_use を含む履歴は tools なしでは送れないので、
+ * 道具を渡さずに最終応答だけを求めるときは、結果を本文に移す。
+ */
+export const withToolResultsAsText = (
+	messages: readonly ChatMessage[],
+	executed: readonly ExecutedCall[],
+): ChatMessage[] => {
+	const results = executed.map(
+		(c) => `- ${c.name}(${JSON.stringify(c.input)}): ${c.content}`,
+	);
+	const appendix = [
+		"",
+		"<tool_results>",
+		...(results.length > 0 ? results : ["（実行した道具は無い）"]),
+		"</tool_results>",
+		"道具の呼び出しは上限に達し、もう使えない。上の結果だけで、指定のスキーマで最終応答を出す。",
+	].join("\n");
+	const last = messages.at(-1);
+	return last?.role === "user"
+		? [
+				...messages.slice(0, -1),
+				{ role: "user", content: `${last.content}\n${appendix}` },
+			]
+		: [...messages, { role: "user", content: appendix }];
+};
+
 const addUsage = (a: Usage, b: Usage): Usage => ({
 	inputTokens: a.inputTokens + b.inputTokens,
 	outputTokens: a.outputTokens + b.outputTokens,
@@ -112,6 +140,7 @@ export const runToolLoop = async (
 	);
 	const messages: StepMessage[] = [...args.messages];
 	const toolCalls: ToolCallRecord[] = [];
+	const executed: ExecutedCall[] = [];
 	const wallStarted = Date.now();
 	const deadline = now().getTime() + TOOL_LOOP_TIMEOUT_MS;
 	let usage: Usage = {
@@ -157,14 +186,25 @@ export const runToolLoop = async (
 					toolCalls,
 				};
 			}
-			// 上限を過ぎたあとの最後の 1 回でも道具を呼ぶなら、これ以上は待たずに失敗にする。
+			// 上限を過ぎたあとの最後の 1 回でも道具を呼ぶなら、道具を渡さずに最終応答だけを求める。
+			// 失敗にすると、道具の結果がそろっていても返事が出ない。
 			if (closing) {
+				const res = await router.generate({
+					system: args.system,
+					messages: withToolResultsAsText(args.messages, executed),
+					output: turnOutput,
+					maxTokens: args.maxTokens,
+					timeoutMs: MIN_STEP_TIMEOUT_MS,
+					...(model === undefined ? {} : { model }),
+				});
+				if (!res.ok) return { result: err(res.error), toolCalls };
 				return {
-					result: err(
-						validationFailed({
-							issues: ["道具の呼び出しが上限を超えても最終応答にならない"],
-						}),
-					),
+					result: ok({
+						...res.value,
+						usage: addUsage(usage, res.value.usage),
+						latencyMs: Date.now() - wallStarted,
+						fallbackUsed: fallbackUsed || res.value.fallbackUsed,
+					}),
 					toolCalls,
 				};
 			}
@@ -197,6 +237,11 @@ export const runToolLoop = async (
 				);
 				for (const url of extractUrls(handled.content)) sourceUrls.add(url);
 				toolCalls.push(handled.record);
+				executed.push({
+					name: call.name,
+					input: call.input,
+					content: handled.content,
+				});
 				results.push({
 					toolCallId: call.id,
 					content: handled.content,
