@@ -9,6 +9,7 @@ export * from "./open-loop.ts";
 export * from "./partner-profile.ts";
 export * from "./partner-state.ts";
 export * from "./partners.ts";
+export * from "./persona.ts";
 export * from "./result.ts";
 export * from "./retention.ts";
 export * from "./time.ts";

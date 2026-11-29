@@ -100,6 +100,19 @@ const MIGRATIONS: string[][] = [
 		// 既存行は書かれた発言として扱う
 		"ALTER TABLE recent_messages ADD COLUMN modality TEXT NOT NULL DEFAULT 'text'",
 	],
+	[
+		// Langfuse から最後に取れた正しい人格の版。DO が起き直しても、取り直すまでこの版で話す
+		`CREATE TABLE IF NOT EXISTS persona_prompt (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			name TEXT NOT NULL,
+			version INTEGER NOT NULL,
+			label TEXT NOT NULL,
+			text TEXT NOT NULL,
+			examples TEXT NOT NULL,
+			persona_hash TEXT NOT NULL,
+			fetched_at INTEGER NOT NULL
+		)`,
+	],
 ];
 
 export const migrateDoStorage = (sql: SqlStorage): void => {

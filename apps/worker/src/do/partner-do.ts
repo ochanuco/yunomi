@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { relationshipTier } from "@yunomi/conversation";
+import { relationshipTier, renderPersona } from "@yunomi/conversation";
 import {
 	type BodyIntent,
 	type BodyState,
@@ -8,6 +8,7 @@ import {
 	externalServiceUnavailable,
 	type PartnerProfile,
 	type PartnerState,
+	personaHash,
 	type Relationship,
 	resolveAivoiceRealization,
 	toAivoiceValues,
@@ -66,6 +67,7 @@ import {
 import { createOpenLoopRepo, type OpenLoopRepo } from "../open-loops.ts";
 import { otherPartners, partnerDiscord } from "../partner-discord.ts";
 import { defaultPartnerProfile, partnerProfile } from "../partners.ts";
+import { PersonaSource, type ResolvedPersona } from "../persona-source.ts";
 import { defaultVoiceOrgans, type VoiceOrgans } from "../voice-organs.ts";
 import {
 	createWatchRepo,
@@ -154,6 +156,11 @@ export class PartnerDO extends DurableObject<Env> {
 	readonly #audit: AuditWriter;
 	readonly #conversationLog: ConversationLogWriter;
 	readonly #db: DrizzleD1Database;
+	/**
+	 * 人格の出どころ。同梱の版の hash を計算してから作るので、constructor の blockConcurrencyWhile の中で入れる。
+	 * テストは Langfuse を偽にしたものへ差し替える。
+	 */
+	persona!: PersonaSource;
 	// 同一イベントが処理中に再送されたとき、同じ結果を共有する。
 	readonly #inflight = new Map<string, Promise<HandleResult>>();
 
@@ -177,11 +184,12 @@ export class PartnerDO extends DurableObject<Env> {
 	capabilities: TurnCapabilities | undefined;
 	/** Langfuse の送り先。null（設定が欠けている、local、テスト）なら trace を送らない。 */
 	langfuse: LangfuseConfig | null;
-	pipeline: Pipeline = (msg, onEngaged, observer) =>
+	pipeline: Pipeline = (msg, onEngaged, observer, persona) =>
 		runTurn(
 			{
 				store: this.#store,
 				profile: this.profile,
+				persona: persona ?? this.persona.current(),
 				partnerUserId: partnerDiscord(this.env, this.profile.partner_id).userId,
 				otherPartners: otherPartners(this.env, this.profile.partner_id),
 				now: () => this.now(),
@@ -258,7 +266,30 @@ export class PartnerDO extends DurableObject<Env> {
 					watches: createWatchStore(db),
 				},
 			) ?? undefined;
-		ctx.blockConcurrencyWhile(async () => migrateDoStorage(ctx.storage.sql));
+		ctx.blockConcurrencyWhile(async () => {
+			migrateDoStorage(ctx.storage.sql);
+			const bundled = {
+				text: renderPersona(this.profile),
+				examples: this.profile.examples,
+			};
+			this.persona = new PersonaSource({
+				partnerId: this.profile.partner_id,
+				bundled: {
+					...bundled,
+					ref: {
+						source: "bundled",
+						name: `persona/${this.profile.partner_id}`,
+						version: null,
+						label: null,
+						personaHash: await personaHash(bundled),
+					},
+				},
+				sql: ctx.storage.sql,
+				langfuse: this.langfuse,
+				now: () => this.now().getTime(),
+				background: (t) => this.#background(t),
+			});
+		});
 	}
 
 	ping(): { ok: true; rows: number } {
@@ -441,7 +472,8 @@ export class PartnerDO extends DurableObject<Env> {
 	// trace は返事を送り終えてから応答経路の外で送る。送れなくてもターンの結果は変えない。
 	async #runTurn(inbound: InboundMessage): Promise<HandleResult> {
 		const config = this.langfuse;
-		if (!config) return this.#reply(inbound);
+		const persona = this.persona.current();
+		if (!config) return this.#reply(inbound, undefined, persona);
 		const trace = new TurnTrace({
 			partnerId: inbound.partnerId,
 			channelId: inbound.channelId,
@@ -454,8 +486,9 @@ export class PartnerDO extends DurableObject<Env> {
 				text: inbound.content,
 			},
 			startedAt: Date.now(),
+			persona: persona.ref,
 		});
-		const result = await this.#reply(inbound, trace);
+		const result = await this.#reply(inbound, trace, persona);
 		this.#background(exportTurnTrace(config, trace, Date.now()));
 		return result;
 	}
@@ -463,6 +496,7 @@ export class PartnerDO extends DurableObject<Env> {
 	async #reply(
 		inbound: InboundMessage,
 		trace?: TurnTrace,
+		persona?: ResolvedPersona,
 	): Promise<HandleResult> {
 		const port = this.createCommunication(this.env);
 		let stopTyping: (() => void) | null = null;
@@ -473,7 +507,12 @@ export class PartnerDO extends DurableObject<Env> {
 		};
 		let outcome: TurnOutcome;
 		try {
-			outcome = await this.pipeline(inbound, onEngaged, trace?.observe);
+			outcome = await this.pipeline(
+				inbound,
+				onEngaged,
+				trace?.observe,
+				persona,
+			);
 		} finally {
 			(stopTyping as (() => void) | null)?.();
 		}

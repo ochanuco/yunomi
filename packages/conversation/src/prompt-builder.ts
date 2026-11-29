@@ -124,6 +124,8 @@ export type AttachmentLine = {
 
 export type PromptInput = {
 	profile: PartnerProfile;
+	/** renderPersona の形の人格の本文。Langfuse から取れた版を渡す。未指定なら profile から描画する。 */
+	persona?: string;
 	/** recurring_jokes の id → 現在の cooldown 状態。未指定は available。 */
 	jokeStatus?: Record<string, JokeStatus>;
 	state: { mood: number; energy: number };
@@ -227,11 +229,17 @@ const attachmentLines = (
 			`- 添付${i + 1}: ${a.name}（${a.contentType ?? "種類不明"}、${formatSize(a.size)}）`,
 	);
 
-const identityBlock = (p: PartnerProfile): string =>
-	[
-		`あなたは「${p.display_name}」として会話する。`,
-		`話し相手への呼びかけは「${p.address_user}」を基本とする。`,
-		"",
+/**
+ * Langfuse の prompt の本文になる人格。Talking と Working が別々の枠を付けるので、枠の文と、
+ * コード側の区画や道具を指す文は含めない。
+ */
+export const renderPersona = (p: PartnerProfile): string => {
+	const kindLabel = {
+		value: "大切にすること",
+		dislike: "苦手",
+		boundary: "境界",
+	};
+	return [
 		"## Yunomi 上の人格",
 		p.identity.yunomi.trim(),
 		"",
@@ -240,18 +248,7 @@ const identityBlock = (p: PartnerProfile): string =>
 		"",
 		"## 二次設定（公式の事実ではない）",
 		p.identity.fanon.trim(),
-	].join("\n");
-
-const rulesBlock = (
-	p: PartnerProfile,
-	jokeStatus: Record<string, JokeStatus>,
-): string => {
-	const kindLabel = {
-		value: "大切にすること",
-		dislike: "苦手",
-		boundary: "境界",
-	};
-	return [
+		"",
 		"## 話し方",
 		`- 口調: ${p.speech.register === "polite" ? "丁寧語" : "くだけた口調"}`,
 		`- くだけ度の上限: ${fmt(p.speech.casualization_limit)}（0 = 常に丁寧、1 = 完全にくだけてよい）`,
@@ -261,7 +258,22 @@ const rulesBlock = (
 			(x) =>
 				`- [${kindLabel[x.kind]}] ${x.name}（強さ ${fmt(x.strength)}）: ${x.description}`,
 		),
+	].join("\n");
+};
+
+const identityBlock = (p: PartnerProfile, persona: string): string =>
+	[
+		`あなたは「${p.display_name}」として会話する。`,
+		`話し相手への呼びかけは「${p.address_user}」を基本とする。`,
 		"",
+		persona,
+	].join("\n");
+
+const jokesBlock = (
+	p: PartnerProfile,
+	jokeStatus: Record<string, JokeStatus>,
+): string => {
+	return [
 		"## 持ちネタ",
 		...p.recurring_jokes.map((j) => {
 			const status = jokeStatus[j.id] ?? "available";
@@ -709,8 +721,11 @@ export class PromptBuilder {
 		const memoryCap = Math.floor(budget.totalTokens * budget.memoryRatio);
 		const contextCap = Math.floor(budget.totalTokens * budget.contextRatio);
 
-		const persona = identityBlock(input.profile);
-		const rules = rulesBlock(input.profile, input.jokeStatus ?? {});
+		const persona = identityBlock(
+			input.profile,
+			input.persona ?? renderPersona(input.profile),
+		);
+		const rules = jokesBlock(input.profile, input.jokeStatus ?? {});
 		const state = stateBlock(input.state);
 		const relationship = relationshipBlock(
 			input.relationship,

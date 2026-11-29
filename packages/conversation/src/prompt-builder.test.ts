@@ -5,6 +5,7 @@ import {
 	estimateTokens,
 	type MemoryFact,
 	PromptBuilder,
+	renderPersona,
 	roughDate,
 	type ToolsContext,
 	toPromptMessage,
@@ -389,7 +390,7 @@ describe("PromptBuilder", () => {
 		]);
 		const heads = system.map((b) => b.text.split("\n")[0]);
 		expect(heads[0]).toContain("あなたは「テスト」");
-		expect(heads[1]).toBe("## 話し方");
+		expect(heads[1]).toBe("## 持ちネタ");
 		expect(heads[2]).toBe("## 現在日時");
 		expect(heads[3]).toBe("## 現在の状態");
 		expect(heads[4]).toContain("alice との関係");
@@ -400,6 +401,21 @@ describe("PromptBuilder", () => {
 		expect(heads[9]).toBe("## チャンネル・在席");
 		expect(heads[10]).toBe("## 身体の状態");
 		expect(heads[11]).toBe("## このターンの指示");
+	});
+
+	it("人格の本文は枠の文の後ろに入り、渡されればそれを使う", () => {
+		const input = baseInput();
+		const rendered = builder.build(input).system[0]?.text ?? "";
+		expect(rendered).toContain(renderPersona(input.profile));
+		expect(renderPersona(input.profile)).not.toContain("あなたは");
+
+		const fetched = builder.build({
+			...input,
+			persona: "## 取得した人格\n本文",
+		}).system[0]?.text;
+		expect(fetched).toContain("あなたは「テスト」");
+		expect(fetched).toContain("## 取得した人格\n本文");
+		expect(fetched).not.toContain("## Yunomi 上の人格");
 	});
 
 	it("現在日時は常に入り、曜日は JST で数える", () => {
@@ -490,7 +506,7 @@ describe("PromptBuilder", () => {
 			const heads = system.map((b) => b.text.split("\n")[0]);
 			expect(heads.slice(0, 4)).toEqual([
 				expect.stringContaining("あなたは"),
-				"## 話し方",
+				"## 持ちネタ",
 				"## 道具",
 				"## 現在日時",
 			]);
