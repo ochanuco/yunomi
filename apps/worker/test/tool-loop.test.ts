@@ -607,9 +607,40 @@ describe("ループの上限", () => {
 		expect(last[0]?.body.status).toBe("not_executed");
 	});
 
-	it("最後の 1 回でも final にならなければ LLM の失敗として扱い、実行済みの呼び出しは audit に残す", async () => {
+	it("最後の 1 回でも道具を呼んだら、道具を渡さずに、それまでの結果を本文に載せて答えさせる", async () => {
+		const { stub, fake, calls } = await setup("round-limit-closing");
+		fake.enqueueStep(...Array.from({ length: MAX_TOOL_ROUNDS + 2 }, listCall));
+		fake.enqueue({
+			ok: true,
+			value: { output: turnResponse("見つかりませんでした"), ...meta(HAIKU) },
+		});
+		const res = await stub.handleDiscordMessage(ask("予定を全部教えて"));
+
+		expect(res).toMatchObject({
+			action: "reply",
+			messages: [{ content: "見つかりませんでした" }],
+		});
+		expect(res.audit.toolCalls).toHaveLength(MAX_TOOL_ROUNDS);
+		expect(calls).toHaveLength(MAX_TOOL_ROUNDS);
+		expect(fake.stepRequests).toHaveLength(MAX_TOOL_ROUNDS + 2);
+		const closing = fake.requests.at(-1);
+		expect(closing).not.toHaveProperty("tools");
+		const user = closing?.messages.at(-1);
+		expect(user?.role).toBe("user");
+		expect(user?.content).toContain("<tool_results>");
+		expect(user?.content.match(/^- calendar_list_events\(/gm)).toHaveLength(
+			MAX_TOOL_ROUNDS,
+		);
+		expect(user?.content).toContain("もう使えない");
+	});
+
+	it("道具なしの最終応答も失敗したら、LLM の失敗として扱い、実行済みの呼び出しは audit に残す", async () => {
 		const { stub, fake, calls } = await setup("round-limit-fail");
 		fake.enqueueStep(...Array.from({ length: MAX_TOOL_ROUNDS + 2 }, listCall));
+		fake.enqueue({
+			ok: false,
+			error: validationFailed({ issues: ["bad output"] }),
+		});
 		const res = await stub.handleDiscordMessage(ask("予定を全部教えて"));
 
 		expect(res.action).toBe("ignore");
@@ -620,7 +651,6 @@ describe("ループの上限", () => {
 		});
 		expect(res.audit.toolCalls).toHaveLength(MAX_TOOL_ROUNDS);
 		expect(calls).toHaveLength(MAX_TOOL_ROUNDS);
-		expect(fake.stepRequests).toHaveLength(MAX_TOOL_ROUNDS + 2);
 	});
 
 	it("待ち時間の上限を過ぎたら、次の呼び出しは実行しない", async () => {
