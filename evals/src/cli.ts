@@ -2,7 +2,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { DEFAULT_PARTNER_ID, isPartnerId, PARTNER_IDS } from "@yunomi/core";
+import { renderPersona } from "@yunomi/conversation";
+import {
+	DEFAULT_PARTNER_ID,
+	isPartnerId,
+	PARTNER_IDS,
+	personaHash,
+} from "@yunomi/core";
 import { ClaudeProvider, type Env, type LLMProvider } from "@yunomi/llm";
 import { EVAL_PARTNERS } from "./partners.ts";
 import { loadScenarios } from "./scenario.ts";
@@ -101,7 +107,11 @@ export const main = async (argv: string[], deps: CliDeps): Promise<number> => {
 		provider: deps.createProvider(apiKey),
 		env,
 		profile: partner.profile,
-		profileVersion: partner.profileVersion,
+		personaHash: await personaHash({
+			text: renderPersona(partner.profile),
+			examples: partner.profile.examples,
+		}),
+		sourceCommit: deps.env.GITHUB_SHA ?? null,
 		scenarios,
 		samples,
 		// id を名指ししたときは、skip を書いたシナリオも回す。
