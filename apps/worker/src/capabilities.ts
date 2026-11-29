@@ -9,6 +9,7 @@ import {
 	createGoogleCalendarAdapter,
 	createGooglePlacesAdapter,
 	createHomeAssistantAdapter,
+	createLifelogAdapter,
 	createToolRegistry,
 	createWatchAdapter,
 	createWorkingRequestsAdapter,
@@ -34,6 +35,11 @@ export type CapabilityEnv = {
 	/** chatsumi の Cloudflare Access のサービストークン。ochoko のものとは別。 */
 	CHATSUMI_ACCESS_CLIENT_ID?: string;
 	CHATSUMI_ACCESS_CLIENT_SECRET?: string;
+	/** lifelog_recent の呼び先 lifelog（chabashira）の origin。 */
+	LIFELOG_URL?: string;
+	/** lifelog の Cloudflare Access のサービストークン。 */
+	LIFELOG_ACCESS_CLIENT_ID?: string;
+	LIFELOG_ACCESS_CLIENT_SECRET?: string;
 	/** home_state の呼び先 Home Assistant の origin。 */
 	HOME_ASSISTANT_URL?: string;
 	/** Yukarin 用の Home Assistant ユーザーの long-lived access token。 */
@@ -81,6 +87,9 @@ export const defaultCapabilities = (
 		CHATSUMI_URL: chatsumiUrl,
 		CHATSUMI_ACCESS_CLIENT_ID: chatsumiClientId,
 		CHATSUMI_ACCESS_CLIENT_SECRET: chatsumiClientSecret,
+		LIFELOG_URL: lifelogUrl,
+		LIFELOG_ACCESS_CLIENT_ID: lifelogClientId,
+		LIFELOG_ACCESS_CLIENT_SECRET: lifelogClientSecret,
 		HOME_ASSISTANT_URL: homeAssistantUrl,
 		HOME_ASSISTANT_TOKEN: homeAssistantToken,
 		HOME_ENTITY_IDS: homeEntityIdsRaw,
@@ -136,6 +145,16 @@ export const defaultCapabilities = (
 				baseUrl: homeAssistantUrl,
 				token: homeAssistantToken,
 				entityIds: homeEntityIds,
+			}),
+		);
+	}
+	if (lifelogUrl && lifelogClientId && lifelogClientSecret) {
+		adapters.push(
+			createLifelogAdapter({
+				fetch: doFetch,
+				baseUrl: lifelogUrl,
+				accessClientId: lifelogClientId,
+				accessClientSecret: lifelogClientSecret,
 			}),
 		);
 	}

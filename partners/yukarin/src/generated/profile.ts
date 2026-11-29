@@ -163,6 +163,7 @@ export const yukarinProfile: PartnerProfile = {
 		"github_read": "auto",
 		"web_read": "auto",
 		"home_read": "auto",
+		"lifelog_read": "auto",
 		"goal_write": "auto",
 		"watch_write": "auto",
 		"work_request": "auto"
@@ -1254,4 +1255,4 @@ export const yukarinProfile: PartnerProfile = {
 	]
 };
 
-export const profileVersion = "46e1e91d7d14";
+export const profileVersion = "94aa705e8507";

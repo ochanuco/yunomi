@@ -37,6 +37,12 @@ const githubEnv = {
 	GITHUB_DEFAULT_REPO: "ochanuco/yunomi",
 } satisfies CapabilityEnv;
 
+const lifelogEnv = {
+	LIFELOG_URL: "https://lifelog.example.test",
+	LIFELOG_ACCESS_CLIENT_ID: "lifelog-id",
+	LIFELOG_ACCESS_CLIENT_SECRET: "lifelog-secret",
+} satisfies CapabilityEnv;
+
 const chatsumiEnv = {
 	CHATSUMI_URL: "https://chatsumi.example.test",
 	CHATSUMI_ACCESS_CLIENT_ID: "chatsumi-id",
@@ -152,6 +158,25 @@ describe("defaultCapabilities", () => {
 	it("CHATSUMI_URL だけでは道具を作らない", () => {
 		expect(
 			defaultCapabilities({ CHATSUMI_URL: chatsumiEnv.CHATSUMI_URL }, baseDeps),
+		).toBeNull();
+	});
+
+	it("lifelog のサービストークンが揃えば、lifelog_recent だけを持つ", () => {
+		const caps = defaultCapabilities(lifelogEnv, baseDeps);
+		expect(caps?.gate.definitions.map((d) => d.name)).toEqual([
+			"lifelog_recent",
+			"pending_confirm",
+			"pending_cancel",
+		]);
+	});
+
+	it.each([
+		["LIFELOG_ACCESS_CLIENT_ID", { LIFELOG_ACCESS_CLIENT_ID: "" }],
+		["LIFELOG_ACCESS_CLIENT_SECRET", { LIFELOG_ACCESS_CLIENT_SECRET: "" }],
+		["LIFELOG_URL", { LIFELOG_URL: "" }],
+	])("lifelog の %s が空文字なら lifelog_recent を作らない", (_, empty) => {
+		expect(
+			defaultCapabilities({ ...lifelogEnv, ...empty }, baseDeps),
 		).toBeNull();
 	});
 

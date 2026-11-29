@@ -348,6 +348,8 @@ dev が外部へ作用しないことは、既存の dev / prod 分離（別 bot
 | `GITHUB_DEFAULT_REPO` | var | `github_read` が repo を省略されたときに読む repo（`ochanuco/yunomi`） |
 | `CHATSUMI_ACCESS_CLIENT_ID` / `CHATSUMI_ACCESS_CLIENT_SECRET` | secret | 貼られた URL のページを読む（`web_fetch`）ための chatsumi の Cloudflare Access のサービストークン。2 つがそろっているときだけ登録する |
 | `CHATSUMI_URL` | var | chatsumi の origin（`https://chatsumi.chanu.co`） |
+| `LIFELOG_ACCESS_CLIENT_ID` / `LIFELOG_ACCESS_CLIENT_SECRET` | secret | ライフログを読む（`lifelog_recent`）ための lifelog の Cloudflare Access のサービストークン。2 つがそろっているときだけ登録する |
+| `LIFELOG_URL` | var | lifelog の origin（`https://lifelog.chanu.co`） |
 | `MIZUYA_ACCESS_CLIENT_ID` / `MIZUYA_ACCESS_CLIENT_SECRET` | secret | 仕事を渡す（`work_request`）ための mizuya の Cloudflare Access のサービストークン。1Password の `cf_access_mizuya_client_id` / `cf_access_mizuya_client_secret` |
 | `MIZUYA_URL` | var | mizuya の Worker の origin。`resources.ts` の mode ごとの `mizuyaUrl` で、production だけが `https://mizuya.chanu.co` を持つ。空なら `work_request` を登録しない |
 | `HOME_ASSISTANT_TOKEN` | secret | 家の状態を読む（`home_state`）ための Home Assistant の long-lived access token。Yukarin 用の管理者でないユーザーで発行する |
