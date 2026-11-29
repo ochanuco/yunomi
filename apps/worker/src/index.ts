@@ -38,8 +38,10 @@ import { purgeExpiredSnapshots } from "./snapshot-store.ts";
 import {
 	handleWorkingEvents,
 	handleWorkingMemory,
+	handleWorkingPersona,
 	WORKING_EVENTS_PATH,
 	WORKING_MEMORY_PATH,
+	WORKING_PERSONA_PATH,
 } from "./working.ts";
 import { purgeFinishedWorkingEvents } from "./working-events.ts";
 
@@ -94,6 +96,18 @@ export default {
 				env,
 				decodeURIComponent(workingPartnerId),
 				(task) => ctx.waitUntil(task),
+			);
+		}
+		const personaPartnerId = WORKING_PERSONA_PATH.exec(pathname)?.[1];
+		if (personaPartnerId !== undefined) {
+			return handleWorkingPersona(
+				request,
+				env,
+				decodeURIComponent(personaPartnerId),
+				async (id) => {
+					const partner = partnerNamespace(env);
+					return partner.get(partner.idFromName(id)).workingPersona();
+				},
 			);
 		}
 		const eventsPartnerId = WORKING_EVENTS_PATH.exec(pathname)?.[1];

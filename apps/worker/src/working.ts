@@ -8,6 +8,7 @@ import { createMemoryRepo } from "./memory.ts";
 import { vectorDepsFromEnv, vectorSyncListener } from "./memory-index/index.ts";
 import { createOpenLoopRepo } from "./open-loops.ts";
 import { partnerProfile } from "./partners.ts";
+import type { ResolvedPersona } from "./persona-source.ts";
 import {
 	createWatchRepo,
 	WATCH_SEEN_KEY_MAX_LENGTH,
@@ -28,6 +29,8 @@ import {
 
 export const WORKING_MEMORY_PATH = /^\/v1\/partners\/([^/]+)\/working\/memory$/;
 export const WORKING_EVENTS_PATH = /^\/v1\/partners\/([^/]+)\/working\/events$/;
+export const WORKING_PERSONA_PATH =
+	/^\/v1\/partners\/([^/]+)\/working\/persona$/;
 
 const writeSchema = v.object({
 	discord_user_id: v.pipe(v.string(), v.nonEmpty()),
@@ -369,4 +372,39 @@ export async function handleWorkingEvents(
 		now: new Date(),
 	});
 	return new Response(null, { status: 204 });
+}
+
+/**
+ * 人格の口（docs/working-persona-api.md）。Talking が今使っている人格の版を、枠の文を付けずに返す。
+ * Working は Langfuse に直接つながず、ここから取る。label は Worker の環境で決まる。
+ */
+export async function handleWorkingPersona(
+	request: Request,
+	env: Env,
+	partnerId: string,
+	current: (partnerId: string) => Promise<ResolvedPersona>,
+): Promise<Response> {
+	if (request.method !== "GET") return error(405, "method_not_allowed");
+	const auth = await authenticate(request, accessEnv(env));
+	if (!auth.ok) return error(auth.failure.status, auth.failure.error);
+	if (
+		auth.principal.kind !== "service" ||
+		auth.principal.caller !== "working"
+	) {
+		return error(403, "forbidden");
+	}
+	if (!partnerProfile(partnerId)) return error(404, "unknown_partner");
+	const persona = await current(partnerId);
+	return json({
+		partner_id: partnerId,
+		text: persona.text,
+		examples: persona.examples,
+		prompt: {
+			source: persona.ref.source,
+			name: persona.ref.name,
+			version: persona.ref.version,
+			label: persona.ref.label,
+			persona_hash: persona.ref.personaHash,
+		},
+	});
 }

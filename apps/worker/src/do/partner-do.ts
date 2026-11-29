@@ -292,6 +292,11 @@ export class PartnerDO extends DurableObject<Env> {
 		});
 	}
 
+	/** 人格の口用。Talking が今使っている版を返す。 */
+	workingPersona(): ResolvedPersona {
+		return this.persona.current();
+	}
+
 	ping(): { ok: true; rows: number } {
 		const [row] = this.ctx.storage.sql.exec("SELECT 1 AS one").toArray();
 		return { ok: true, rows: Number(row?.one ?? 0) };
