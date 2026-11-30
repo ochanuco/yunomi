@@ -62,7 +62,7 @@ const hear =
 					discord.guilds.cache.get(guildId)?.members.cache.get(userId)
 						?.displayName ?? null,
 				// VoiceManager は耳を受け取るので後で作る。発話が届く時点では作られている
-				voice: { apply: (d) => voice.apply(d) },
+				voice: { apply: (d, t) => voice.apply(d, t) },
 				connectedChannelOf: (guildId) => voice.channelOf(guildId),
 				logger,
 			})

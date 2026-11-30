@@ -33,6 +33,25 @@ const PLAYBACK_READY_TIMEOUT_MS = 20_000;
 // 1 発話の再生が止まったままにならないための上限
 const PLAYBACK_TIMEOUT_MS = 5 * 60_000;
 
+/** 発話への返事を鳴らすとき、話し終わりから鳴り始めまでを 1 行に残すための区間ごとの時間。 */
+export type TurnTiming = {
+	eventId: string;
+	/** 発話を区切った時刻（ms） */
+	endedAt: number;
+	/** 区切ってから STT を始めるまで。前の発話の返事を待った分 */
+	queuedMs: number;
+	sttMs: number;
+	workerMs: number;
+};
+
+type QueuedSpeech = {
+	request: SpeechRequest;
+	turn: TurnTiming | null;
+	/** 同じ指示の中で何本目か。0 が最初 */
+	index: number;
+	queuedAt: number;
+};
+
 /** @discordjs/voice のうち VoiceManager が使う関数。テストで差し替える。 */
 export type VoiceLib = {
 	joinVoiceChannel: typeof joinVoiceChannel;
@@ -67,6 +86,7 @@ export type VoiceManagerDeps = {
 	adapterCreator: (guildId: string) => DiscordGatewayAdapterCreator | null;
 	lib?: VoiceLib;
 	sleep?: (ms: number) => Promise<void>;
+	now?: () => number;
 	logger?: Logger;
 };
 
@@ -74,7 +94,7 @@ type Session = {
 	guildId: string;
 	connection: VoiceConnection;
 	player: AudioPlayer;
-	queue: SpeechRequest[];
+	queue: QueuedSpeech[];
 	draining: boolean;
 	keepAwakeTimer: ReturnType<typeof setInterval> | null;
 	stopListening: (() => void) | null;
@@ -89,6 +109,7 @@ export class VoiceManager {
 	readonly #lib: VoiceLib;
 	readonly #sleep: (ms: number) => Promise<void>;
 	readonly #log: Logger;
+	readonly #now: () => number;
 	readonly #sessions = new Map<string, Session>();
 	readonly #pending = new Set<Promise<unknown>>();
 	#warnedNoOchoko = false;
@@ -98,6 +119,7 @@ export class VoiceManager {
 		this.#lib = deps.lib ?? defaultVoiceLib;
 		this.#sleep = deps.sleep ?? defaultSleep;
 		this.#log = deps.logger ?? silentLogger;
+		this.#now = deps.now ?? Date.now;
 	}
 
 	/** いま接続している VC。接続していなければ null。 */
@@ -108,12 +130,17 @@ export class VoiceManager {
 	}
 
 	/** Worker の指示を、join → speak → leave の順で実行する。speak は待たない。 */
-	async apply(directive: VoiceDirective | undefined): Promise<void> {
+	async apply(
+		directive: VoiceDirective | undefined,
+		turn: TurnTiming | null = null,
+	): Promise<void> {
 		if (!directive) return;
 		if (directive.join) {
 			await this.join(directive.join.guild_id, directive.join.channel_id);
 		}
-		for (const speak of speakQueueOf(directive)) this.speak(speak);
+		speakQueueOf(directive).forEach((speak, index) => {
+			this.speak(speak, turn, index);
+		});
 		if (directive.leave) this.leave(directive.leave.guild_id);
 	}
 
@@ -171,7 +198,11 @@ export class VoiceManager {
 		}
 	}
 
-	speak(speak: SpeakDirective): void {
+	speak(
+		speak: SpeakDirective,
+		turn: TurnTiming | null = null,
+		index = 0,
+	): void {
 		if (!this.#deps.ochoko) {
 			if (!this.#warnedNoOchoko) {
 				this.#warnedNoOchoko = true;
@@ -189,7 +220,12 @@ export class VoiceManager {
 			});
 			return;
 		}
-		session.queue.push({ text: speak.text, values: speak.values });
+		session.queue.push({
+			request: { text: speak.text, values: speak.values },
+			turn,
+			index,
+			queuedAt: this.#now(),
+		});
 		void this.#drain(session);
 	}
 
@@ -367,13 +403,17 @@ export class VoiceManager {
 				item && !session.closed;
 				item = session.queue.shift()
 			) {
-				const synthesized = await ochoko.synthesizeWithRetry(item);
+				const synthStartedAt = this.#now();
+				const synthesized = await ochoko.synthesizeWithRetry(item.request);
+				const synthMs = this.#now() - synthStartedAt;
 				if (session.closed) break;
 				if (!synthesized.ok) {
 					this.#log.warn("speak dropped: synthesize failed", {
 						guild_id: session.guildId,
+						event_id: item.turn?.eventId,
 						error: synthesized.error.type,
-						length: item.text.length,
+						length: item.request.text.length,
+						synth_ms: synthMs,
 					});
 					continue;
 				}
@@ -389,6 +429,11 @@ export class VoiceManager {
 					});
 					continue;
 				}
+				// play を呼んでから音が出るまでに ffmpeg の起動が挟まるので、Playing になった時点を鳴り始めとする
+				const onPlaying = () => {
+					this.#logPlaying(item, synthStartedAt, synthMs);
+				};
+				session.player.once(AudioPlayerStatus.Playing, onPlaying);
 				session.player.play(this.#lib.createResource(synthesized.value.audio));
 				await this.#lib
 					.entersState(
@@ -402,9 +447,39 @@ export class VoiceManager {
 						});
 						session.player.stop(true);
 					});
+				session.player.off(AudioPlayerStatus.Playing, onPlaying);
 			}
 		} finally {
 			session.draining = false;
 		}
+	}
+
+	#logPlaying(
+		item: QueuedSpeech,
+		synthStartedAt: number,
+		synthMs: number,
+	): void {
+		const now = this.#now();
+		const fields = {
+			event_id: item.turn?.eventId,
+			index: item.index,
+			chars: item.request.text.length,
+			waited_ms: synthStartedAt - item.queuedAt,
+			synth_ms: synthMs,
+			start_ms: now - synthStartedAt - synthMs,
+		};
+		this.#log.info("speech playing", fields);
+		const turn = item.turn;
+		if (!turn || item.index !== 0) return;
+		this.#log.info("turn first audio", {
+			event_id: turn.eventId,
+			queued_ms: turn.queuedMs,
+			stt_ms: turn.sttMs,
+			worker_ms: turn.workerMs,
+			waited_ms: fields.waited_ms,
+			synth_ms: synthMs,
+			start_ms: fields.start_ms,
+			total_ms: now - turn.endedAt,
+		});
 	}
 }

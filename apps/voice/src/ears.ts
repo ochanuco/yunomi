@@ -20,6 +20,8 @@ export type Utterance = {
 	/** 16kHz mono 16bit の WAV */
 	wav: Uint8Array;
 	startedAt: Date;
+	/** 発話を区切った時刻。話し終わりなら、最後の声から SILENCE_MS 後になる。 */
+	endedAt: Date;
 	durationMs: number;
 };
 
@@ -91,6 +93,7 @@ export class UtteranceAssembler {
 			userId: this.#userId,
 			wav: toWav(pcm, SAMPLE_RATE),
 			startedAt,
+			endedAt: this.#now(),
 			durationMs,
 		});
 	}
