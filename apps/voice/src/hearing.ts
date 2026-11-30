@@ -10,7 +10,7 @@ import * as v from "valibot";
 import type { Utterance, Where } from "./ears.ts";
 import type { KukichaClient } from "./kukicha-client.ts";
 import type { Logger } from "./logger.ts";
-import type { VoiceManager } from "./voice-manager.ts";
+import type { TurnTiming, VoiceManager } from "./voice-manager.ts";
 import type { YunomiClient } from "./yunomi-client.ts";
 
 // 待たされた発話に今さら返事をしても会話がかみ合わないので、話し始めからこれを過ぎたら捨てる
@@ -38,6 +38,7 @@ const applyResponse = (
 	deps: Pick<HearingDeps, "voice" | "logger">,
 	response: GatewayResponse,
 	logFields: Record<string, unknown>,
+	turn: TurnTiming,
 ): void => {
 	const log = deps.logger;
 	if (response.action === "ignore") {
@@ -50,7 +51,7 @@ const applyResponse = (
 	} else {
 		log.info("acked", logFields);
 	}
-	void deps.voice.apply(response.voice).catch((e: unknown) => {
+	void deps.voice.apply(response.voice, turn).catch((e: unknown) => {
 		log.error("voice directive failed", {
 			...logFields,
 			error: e instanceof Error ? e.name : "unknown",
@@ -85,26 +86,44 @@ export const createHearing = (deps: HearingDeps) => {
 	const handle = async (u: Utterance, where: Where): Promise<void> => {
 		const at = { guild_id: where.guildId, channel_id: where.channelId };
 		if (stale(u, where, "transcribe")) return;
+		// STT の前に決め、STT から鳴り始めまでのログを同じ ID でつなぐ
+		const eventId = newId();
+		const sttStartedAt = now().getTime();
+		const queuedMs = sttStartedAt - u.endedAt.getTime();
+		log.info("stt started", {
+			...at,
+			event_id: eventId,
+			duration_ms: u.durationMs,
+			queued_ms: queuedMs,
+		});
 		const transcript = await deps.kukicha.transcribe({
 			wav: u.wav,
 			speaker: deps.ownerUserId,
 		});
+		const sttMs = now().getTime() - sttStartedAt;
 		if (!transcript.ok) {
 			log.warn("utterance dropped", {
 				...at,
+				event_id: eventId,
 				duration_ms: u.durationMs,
+				stt_ms: sttMs,
 				error: transcript.error.type,
 			});
 			return;
 		}
 		const text = transcript.value.text.trim();
 		if (!text) {
-			log.debug("utterance empty", { ...at, duration_ms: u.durationMs });
+			log.info("utterance empty", {
+				...at,
+				event_id: eventId,
+				duration_ms: u.durationMs,
+				stt_ms: sttMs,
+			});
 			return;
 		}
 
 		const envelope: DiscordVoiceUtteranceEnvelope = {
-			event_id: newId(),
+			event_id: eventId,
 			type: DISCORD_VOICE_UTTERANCE,
 			source: DISCORD_SOURCE,
 			partner_id: deps.partnerId,
@@ -141,18 +160,33 @@ export const createHearing = (deps: HearingDeps) => {
 			event_id: envelope.event_id,
 			duration_ms: u.durationMs,
 			chars: text.length,
+			stt_ms: sttMs,
 		});
 
 		if (stale(u, where, "send")) return;
+		const sentAt = now().getTime();
 		const result = await deps.client.sendUtterance(envelope);
+		const workerMs = now().getTime() - sentAt;
 		if (!result.ok) {
 			log.error("yunomi request failed", {
 				event_id: envelope.event_id,
 				error: result.error.type,
+				worker_ms: workerMs,
 			});
 			return;
 		}
-		applyResponse(deps, result.value, { event_id: envelope.event_id });
+		applyResponse(
+			deps,
+			result.value,
+			{ event_id: envelope.event_id, worker_ms: workerMs },
+			{
+				eventId: envelope.event_id,
+				endedAt: u.endedAt.getTime(),
+				queuedMs,
+				sttMs,
+				workerMs,
+			},
+		);
 	};
 
 	return (u: Utterance, where: Where): Promise<void> => {

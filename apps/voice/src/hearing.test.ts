@@ -12,6 +12,7 @@ const utterance = (n: number): Utterance => ({
 	userId: "42",
 	wav: new Uint8Array([n]),
 	startedAt: new Date("2026-01-01T00:00:00.000Z"),
+	endedAt: new Date("2026-01-01T00:00:02.200Z"),
 	durationMs: 1500,
 });
 
@@ -35,7 +36,7 @@ const setup = (
 	const client = {
 		sendUtterance: vi.fn(async (_e: unknown) => response),
 	};
-	const voice = { apply: vi.fn(async (_d: unknown) => {}) };
+	const voice = { apply: vi.fn(async (_d: unknown, _t: unknown) => {}) };
 	const logger = {
 		...silentLogger,
 		debug: vi.fn(),
@@ -62,6 +63,45 @@ const said = (text: string) =>
 	ok<Transcript>({ text, durationMs: 1200 }) as unknown;
 
 describe("createHearing", () => {
+	it("STT と Worker の時間を測り、同じ event_id で声の指示に渡す", async () => {
+		let t = Date.parse("2026-01-01T00:00:02.500Z");
+		const { client, hear, logger, voice } = setup(
+			async () => {
+				t += 1700;
+				return said("もう少し");
+			},
+			undefined,
+			{ now: () => new Date(t) },
+		);
+		client.sendUtterance.mockImplementationOnce(async () => {
+			t += 5300;
+			return ok({ action: "ack", voice: { leave: { guild_id: "1" } } });
+		});
+		await hear(utterance(1), where);
+		const eventId = client.sendUtterance.mock.calls[0]?.[0] as {
+			event_id: string;
+		};
+		expect(logger.info).toHaveBeenCalledWith(
+			"stt started",
+			expect.objectContaining({ event_id: eventId.event_id, queued_ms: 300 }),
+		);
+		expect(logger.info).toHaveBeenCalledWith(
+			"utterance transcribed",
+			expect.objectContaining({ event_id: eventId.event_id, stt_ms: 1700 }),
+		);
+		expect(logger.info).toHaveBeenCalledWith("acked", {
+			event_id: eventId.event_id,
+			worker_ms: 5300,
+		});
+		expect(voice.apply).toHaveBeenCalledWith(expect.anything(), {
+			eventId: eventId.event_id,
+			endedAt: Date.parse("2026-01-01T00:00:02.200Z"),
+			queuedMs: 300,
+			sttMs: 1700,
+			workerMs: 5300,
+		});
+	});
+
 	it("持ち主の id を speaker にして文字にする", async () => {
 		const { hear, kukicha } = setup(async () => said(""));
 		await hear(utterance(1), where);
@@ -93,7 +133,12 @@ describe("createHearing", () => {
 			durationMs: 1200,
 			occurredAt: new Date("2026-01-01T00:00:00.000Z"),
 		});
-		expect(voice.apply).toHaveBeenCalledWith({ leave: { guild_id: "1" } });
+		expect(voice.apply).toHaveBeenCalledWith(
+			{ leave: { guild_id: "1" } },
+			expect.objectContaining({
+				eventId: (sent as { event_id: string }).event_id,
+			}),
+		);
 		// info 以上のログに文字を出さない
 		expect(JSON.stringify(logger.info.mock.calls)).not.toContain("こんにちは");
 	});
@@ -108,7 +153,10 @@ describe("createHearing", () => {
 			}),
 		);
 		await hear(utterance(1), where);
-		expect(voice.apply).toHaveBeenCalledWith({ leave: { guild_id: "1" } });
+		expect(voice.apply).toHaveBeenCalledWith(
+			{ leave: { guild_id: "1" } },
+			expect.anything(),
+		);
 		expect(logger.warn).toHaveBeenCalledWith(
 			"reply not sent by voice",
 			expect.objectContaining({ event_id: expect.any(String) }),
@@ -171,7 +219,10 @@ describe("createHearing", () => {
 		const { hear, logger, voice } = setup(async () => said("こんにちは"));
 		voice.apply.mockRejectedValueOnce(new Error("boom"));
 		await hear(utterance(1), where);
-		expect(voice.apply).toHaveBeenCalledWith({ leave: { guild_id: "1" } });
+		expect(voice.apply).toHaveBeenCalledWith(
+			{ leave: { guild_id: "1" } },
+			expect.anything(),
+		);
 		await vi.waitFor(() =>
 			expect(logger.error).toHaveBeenCalledWith(
 				"voice directive failed",

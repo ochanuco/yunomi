@@ -77,7 +77,10 @@ const setup = (
 			return p;
 		}),
 		createResource: vi.fn((wav: Uint8Array) => ({ wav })),
-		entersState: vi.fn(async () => undefined),
+		entersState: vi.fn(
+			async (_t: unknown, _s: unknown, _ms: number): Promise<undefined> =>
+				undefined,
+		),
 	};
 	const yunomi = { reportVoiceConnection: vi.fn(async () => ok({})) };
 	const ochoko = {
@@ -91,6 +94,8 @@ const setup = (
 		keepAwake: vi.fn(async () => ok(undefined)),
 	};
 	const warn = vi.fn();
+	const info = vi.fn();
+	const clock = { now: 0 };
 	const manager = new VoiceManager({
 		partnerId: "yukarin",
 		ochoko: withOchoko ? ochoko : null,
@@ -100,9 +105,20 @@ const setup = (
 		adapterCreator: () => (() => ({})) as never,
 		lib: lib as unknown as VoiceLib,
 		sleep: async () => {},
-		logger: { ...silentLogger, warn },
+		now: () => clock.now,
+		logger: { ...silentLogger, warn, info },
 	});
-	return { manager, lib, connections, players, yunomi, ochoko, warn };
+	return {
+		manager,
+		lib,
+		connections,
+		players,
+		yunomi,
+		ochoko,
+		warn,
+		info,
+		clock,
+	};
 };
 
 const conn = (m: ReturnType<typeof setup>, g = "1") => {
@@ -314,6 +330,68 @@ describe("apply (voice directive)", () => {
 });
 
 describe("speak", () => {
+	it("返事の最初の 1 本が鳴り始めたら、話し終わりからの時間を区間ごとに残す", async () => {
+		const m = setup();
+		await m.manager.join("1", "vc1");
+		// 再生が終わる合図を手で出し、鳴り始めの合図を 1 本ずつ送る
+		const finish: Array<() => void> = [];
+		m.lib.entersState.mockImplementation(async (_t, status) => {
+			if (status === AudioPlayerStatus.Idle) {
+				await new Promise<void>((resolve) => finish.push(resolve));
+			}
+			return undefined;
+		});
+		m.clock.now = 10_000;
+		m.ochoko.synthesizeWithRetry.mockImplementation(async () => {
+			m.clock.now += 1_400;
+			return ok({
+				audio: new Uint8Array([1]),
+				contentType: "audio/wav",
+				durationMs: 1,
+			});
+		});
+		await m.manager.apply(
+			{
+				speak_queue: [
+					{ channel_id: "vc1", text: "もう少しね", values },
+					{ channel_id: "vc1", text: "続き", values },
+				],
+			},
+			{
+				eventId: "e1",
+				endedAt: 2_000,
+				queuedMs: 50,
+				sttMs: 1_700,
+				workerMs: 5_300,
+			},
+		);
+		const player = m.players[0];
+		await vi.waitFor(() => expect(player?.play).toHaveBeenCalledTimes(1));
+		m.clock.now += 200;
+		player?.emit(AudioPlayerStatus.Playing);
+		expect(m.info).toHaveBeenCalledWith("turn first audio", {
+			event_id: "e1",
+			queued_ms: 50,
+			stt_ms: 1_700,
+			worker_ms: 5_300,
+			waited_ms: 0,
+			synth_ms: 1_400,
+			start_ms: 200,
+			total_ms: 9_600,
+		});
+		finish.shift()?.();
+		await vi.waitFor(() => expect(player?.play).toHaveBeenCalledTimes(2));
+		player?.emit(AudioPlayerStatus.Playing);
+		finish.shift()?.();
+		expect(
+			m.info.mock.calls.filter(([msg]) => msg === "turn first audio"),
+		).toHaveLength(1);
+		expect(m.info).toHaveBeenCalledWith(
+			"speech playing",
+			expect.objectContaining({ event_id: "e1", index: 1 }),
+		);
+	});
+
 	it("接続中の VC なら合成して再生する", async () => {
 		const m = setup();
 		await m.manager.join("1", "vc1");

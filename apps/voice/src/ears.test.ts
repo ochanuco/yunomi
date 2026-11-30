@@ -86,6 +86,21 @@ describe("UtteranceAssembler", () => {
 		expect(out[0]?.wav.length).toBe(44 + 50 * FRAME_BYTES);
 	});
 
+	it("区切った時刻を endedAt に入れる", () => {
+		let t = Date.parse("2026-10-24T00:00:00Z");
+		const out: Utterance[] = [];
+		const a = new UtteranceAssembler({
+			userId: "u",
+			emit: (u) => out.push(u),
+			now: () => new Date(t),
+		});
+		for (let i = 0; i < 50; i++) a.push(frame());
+		t += 1700;
+		a.flush();
+		expect(out[0]?.startedAt).toEqual(new Date("2026-10-24T00:00:00Z"));
+		expect(out[0]?.endedAt).toEqual(new Date("2026-10-24T00:00:01.700Z"));
+	});
+
 	it("短すぎる音は発話にしない", () => {
 		const { a, out } = make();
 		for (let i = 0; i < 10; i++) a.push(frame());
