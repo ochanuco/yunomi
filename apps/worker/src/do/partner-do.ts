@@ -475,10 +475,13 @@ export class PartnerDO extends DurableObject<Env> {
 	}
 
 	// trace は返事を送り終えてから応答経路の外で送る。送れなくてもターンの結果は変えない。
-	async #runTurn(inbound: InboundMessage): Promise<HandleResult> {
+	async #runTurn(
+		inbound: InboundMessage,
+		early?: EarlyReply,
+	): Promise<HandleResult> {
 		const config = this.langfuse;
 		const persona = this.persona.current();
-		if (!config) return this.#reply(inbound, undefined, persona);
+		if (!config) return this.#reply(inbound, undefined, persona, early);
 		const trace = new TurnTrace({
 			partnerId: inbound.partnerId,
 			channelId: inbound.channelId,
@@ -493,8 +496,21 @@ export class PartnerDO extends DurableObject<Env> {
 			startedAt: Date.now(),
 			persona: persona.ref,
 		});
-		const result = await this.#reply(inbound, trace, persona);
-		this.#background(exportTurnTrace(config, trace, Date.now()));
+		// 先に応答したターンは、応答した時刻で span を閉じる。後ろのチャットへの送信は応答の遅れではない
+		let respondedAt: number | undefined;
+		const result = await this.#reply(
+			inbound,
+			trace,
+			persona,
+			early && {
+				...early,
+				respond: (r) => {
+					respondedAt = Date.now();
+					early.respond(r);
+				},
+			},
+		);
+		this.#background(exportTurnTrace(config, trace, respondedAt ?? Date.now()));
 		return result;
 	}
 
@@ -502,6 +518,7 @@ export class PartnerDO extends DurableObject<Env> {
 		inbound: InboundMessage,
 		trace?: TurnTrace,
 		persona?: ResolvedPersona,
+		early?: EarlyReply,
 	): Promise<HandleResult> {
 		const port = this.createCommunication(this.env);
 		let stopTyping: (() => void) | null = null;
@@ -527,6 +544,30 @@ export class PartnerDO extends DurableObject<Env> {
 			messages: (outcome.partnerMessages ?? []).map((m) => m.content),
 		});
 		if (outcome.response.action !== "reply") return toResult(outcome);
+		if (port && early) {
+			// VC の発話への返事は、声の指示を先に返す。チャットへの送信は順番待ちの中で後から済ませる。
+			// 送れたかを待たないので、表情は添えない（途中で途切れた返事の締めに見えうる）
+			const voice = this.#voiceDirective(
+				inbound,
+				outcome,
+				(outcome.partnerMessages ?? []).map((m) => m.content),
+			);
+			const result = toResult({
+				...outcome,
+				response: withBody({ action: "ack" }, voice, undefined),
+			});
+			early.respond(result);
+			await early.heard;
+			const sent = await this.#send(port, inbound, outcome);
+			this.#logConversation(
+				inbound,
+				sent.map((m) => ({ ...m.row, discordMessageId: m.messageId })),
+			);
+			if (outcome.intent && !voice?.speak) {
+				this.#speakAloud(outcome.intent, inbound.channelId, sent);
+			}
+			return result;
+		}
 		if (port) {
 			const sent = await this.#send(port, inbound, outcome);
 			this.#logConversation(
@@ -668,7 +709,7 @@ export class PartnerDO extends DurableObject<Env> {
 	}
 
 	// 返事のあとに Gateway へ頼む VC の操作。join は著者が VC にいて、まだ別の VC にいないときだけ。
-	// 読み上げるのは送れたメッセージ（delivered）だけ。
+	// 読み上げるのは delivered に渡した文。チャットへ送ってから決めるときは、送れたメッセージだけを渡す。
 	#voiceDirective(
 		inbound: InboundMessage,
 		outcome: TurnOutcome,
@@ -885,18 +926,35 @@ export class PartnerDO extends DurableObject<Env> {
 	): Promise<HandleResult> {
 		// 待機中の発言も次の判定の文脈になるよう、直列化の前に積む。
 		this.#store.appendInbound(inbound);
-		const result = deliver(
-			await this.#gate.run<HandleResult>(
-				inbound.channelId,
-				async () => {
+		// VC の発話は、聞き取った文字の書き込みを待たずにターンを始め、返事が決まった時点で応答する。
+		// 書き込みと返事のチャットへの送信は、順番待ちを握ったまま後ろで済ませ、次の発話に割り込ませない
+		const early = inbound.modality === "voice";
+		let respond: (r: HandleResult) => void = () => {};
+		const responded = new Promise<HandleResult>((r) => {
+			respond = r;
+		});
+		const gated = this.#gate.run<HandleResult>(
+			inbound.channelId,
+			async () => {
+				if (!early) {
 					await before();
 					return this.#runTurn(inbound);
-				},
-				async () => {
-					await before();
-					return toResult(ignoreOutcome(inbound, "coalesced"));
-				},
-			),
+				}
+				const heard = before();
+				try {
+					return await this.#runTurn(inbound, { heard, respond });
+				} finally {
+					await heard;
+				}
+			},
+			async () => {
+				await before();
+				return toResult(ignoreOutcome(inbound, "coalesced"));
+			},
+		);
+		if (early) this.#background(gated.then(() => {}));
+		const result = deliver(
+			early ? await Promise.race([responded, gated]) : await gated,
 		);
 		const at = this.now();
 		this.#store.putProcessed(key, at, result);
@@ -936,6 +994,12 @@ const avatarOf = (outcome: TurnOutcome): AvatarDirective | undefined =>
 	outcome.intent?.showFace
 		? { emotion: outcome.intent.performance.emotion }
 		: undefined;
+
+/** 返事が決まった時点で応答するための口。heard は聞き取った文字の書き込みで、返事の送信の前に待つ。 */
+type EarlyReply = {
+	heard: Promise<void>;
+	respond: (result: HandleResult) => void;
+};
 
 const withBody = (
 	response: GatewayResponse,
