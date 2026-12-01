@@ -133,6 +133,47 @@ describe("VC で聞いた発話のターン", () => {
 		});
 	});
 
+	it("チャットへの書き込みと返事の送信を待たずに、声の指示を返す", async () => {
+		const s = newScenario();
+		await report(s.channelId, true);
+		await installFakeLlm([
+			llmOk(turn({ messages: ["おかえり", "どうだった？"] })),
+		]);
+		const port = fakePort();
+		// 聞き取った文字の書き込みも返事の送信も、手で放すまで終わらない
+		let release = () => {};
+		const held = new Promise<void>((r) => {
+			release = r;
+		});
+		port.sendText.mockImplementation(async () => {
+			await held;
+			return ok({ messageId: crypto.randomUUID() });
+		});
+		await install(port, readyOrgans());
+
+		const res = await post("/v1/interfaces/discord/events", utterance(s));
+
+		expect(res.status).toBe(200);
+		expect(await res.json<GatewayResponse>()).toMatchObject({
+			action: "ack",
+			voice: {
+				speak_queue: [
+					{ channel_id: s.channelId, text: "おかえり" },
+					{ channel_id: s.channelId, text: "どうだった？" },
+				],
+			},
+		});
+		expect(port.sendText).toHaveBeenCalledTimes(1);
+
+		release();
+		await partnerStub(PARTNER_ID).flushBackground();
+		expect(port.sendText.mock.calls.map(([c]) => c.text)).toEqual([
+			`${s.author.displayName}: ただいま`,
+			"おかえり",
+			"どうだった？",
+		]);
+	});
+
 	it("同じ event_id の再送ではターンも書き込みも 1 回だけ", async () => {
 		const s = newScenario();
 		await report(s.channelId, true);
