@@ -238,10 +238,10 @@ Examples:
 
 Error semantics should expose:
 
-- retryable?
-- user-visible?
-- degraded-mode effect?
-- audit severity?
+- whether it is retryable
+- whether it is user-visible
+- its effect on degraded mode
+- its audit severity
 
 Unexpected programming errors may throw.
 

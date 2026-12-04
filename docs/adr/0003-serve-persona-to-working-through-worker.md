@@ -9,7 +9,7 @@ decision-makers:
 
 ## 要約
 
-Working の席にも Talking と同じ版の人格を使わせたい課題に対して、Worker に人格の口を足し、Partner DO が保持している版を Working に返す形を選び、Working が Langfuse から直接取る案と、今までどおり image の `partners/` を読む案を退けた。版をそろえ、取得と fallback を 1 か所に保つためで、Worker に口が 1 つ増え、形を変えるときに Working も合わせる必要があることは受け入れる。
+Working の席にも Talking と同じ版の人格を使わせたい課題に対して、Worker に人格の口を足し、Partner DO が保持している版を Working に返す形を選んだ。Working が Langfuse から直接取る案と、今までどおり image の `partners/` を読む案を退けた。版をそろえ、取得と fallback を 1 か所に保つためで、Worker に口が 1 つ増え、形を変えるときに Working も合わせる必要があることは受け入れる。
 
 ## 背景と課題
 

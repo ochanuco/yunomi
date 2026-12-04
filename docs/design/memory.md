@@ -53,7 +53,7 @@ Decision:
 Examples of obvious retrieval triggers:
 - "前に"
 - "この前"
-- "覚えてる？"
+- `覚えてる？`
 
 When retrieval runs:
 
