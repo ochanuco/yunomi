@@ -205,7 +205,7 @@ jobs:
         run: bash .github/scripts/voice-publish.sh
 
       # 許可リスト gpu-box/apps/yunomi-voice.json は pull を持たないので、版はここで渡す
-      - uses: ochanuco/.github/actions/chabatake-dispatch@c724242df4cdac7db8ace8269368195f8dab56cc # v1.9.0
+      - uses: ochanuco/.github/actions/chabatake-dispatch@76e5200368f56848e54dd7b7f37f23b092f8dd4b # v1.11.0
         with:
           workflow: gpu-box-app.yml
           inputs: '{"app": "yunomi-voice", "action": "deploy", "version": "${{ steps.release.outputs.version }}"}'
