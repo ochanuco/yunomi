@@ -9,7 +9,7 @@ decision-makers:
 
 ## 要約
 
-人格の版を deploy と切り離して出し入れし、trace から使った版を辿りたい課題に対して、キャラモデル全体の正本を `partners/` に残し、prompt の文面になる部分だけを Langfuse の Text Prompt として配って label で選ぶ形を選び、Langfuse を正本にする案、Chat Prompt で持つ案、全 Partner 共通の指示文も Langfuse に置く案を退けた。設定値と指示文を型とテストの守りの内側に残すためで、Git と Langfuse の両方に版が並ぶことと、label の付け替えが保持の時間だけ遅れて効くことは受け入れる。
+人格の版を deploy と切り離して出し入れし、trace から使った版を辿りたい課題に対して、キャラモデル全体の正本を `partners/` に残し、prompt の文面になる部分だけを Langfuse の Text Prompt として配って label で選ぶ形を選んだ。Langfuse を正本にする案、Chat Prompt で持つ案、全 Partner 共通の指示文も Langfuse に置く案を退けた。設定値と指示文を型とテストの守りの内側に残すためで、Git と Langfuse の両方に版が並ぶことと、label の付け替えが保持の時間だけ遅れて効くことは受け入れる。
 
 ## 背景と課題
 

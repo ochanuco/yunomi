@@ -86,7 +86,7 @@ prod の Snapshot は `ykm snapshot-seed` で dev に復元できる。復元し
 - 読んだ予定は Anthropic に送り、返事に使う。Audit には期間と件数だけを残し、予定の件名や説明は残さない。返事に予定の内容が含まれた場合は、会話の本文として上の表のとおり残る。
 - OAuth の refresh token は Cloudflare Worker の暗号化された secret に置く。
 
-持ち主は Google アカウントの「サードパーティ製のアプリとサービス」（https://myaccount.google.com/connections）からいつでもアクセスを取り消せる。
+持ち主は Google アカウントの「サードパーティ製のアプリとサービス」（<https://myaccount.google.com/connections>）からいつでもアクセスを取り消せる。
 
 ## 連絡先
 

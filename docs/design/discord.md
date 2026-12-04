@@ -147,7 +147,7 @@ Long-term Memory may keep a semantic summary if important.
 
 Discord VC will later be the primary voice interface.
 
-The Worker decides and yunomi-voice (`apps/voice`) executes: yunomi-voice reports voice-state changes, and the Worker answers join / leave / ignore. The relay does not handle voice. Following requires relationship tier "親しい" or higher (`apps/worker/README.md`).
+The Worker decides and yunomi-voice (`apps/voice`) executes: yunomi-voice reports voice-state changes, and the Worker answers join / leave / ignore. The relay does not handle voice. Following requires relationship tier "親しい" or higher (`apps/worker/docs/voice.md`).
 
 General rule:
 - user enters VC → Yukarin normally follows

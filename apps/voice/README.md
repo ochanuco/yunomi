@@ -86,7 +86,7 @@ relay とは同じ bot を使う。relay はテキストの中継だけをし、
 
 ## 声の指示の WebSocket
 
-ClientReady のあと、`${YUNOMI_URL}/v1/partners/:partnerId/voice/socket`（`https` は `wss` に読み替える）に WebSocket をつなぐ。ヘッダーは HTTP の口と同じで、Access の service token か、ローカル開発では `x-yunomi-dev-caller: voice` を送る。Node の WebSocket が任意のヘッダーを受け付けるので、追加の依存は持たない。Worker 側の受け口は `apps/worker/README.md` の「声の指示の WebSocket」。
+ClientReady のあと、`${YUNOMI_URL}/v1/partners/:partnerId/voice/socket`（`https` は `wss` に読み替える）に WebSocket をつなぐ。ヘッダーは HTTP の口と同じで、Access の service token か、ローカル開発では `x-yunomi-dev-caller: voice` を送る。Node の WebSocket が任意のヘッダーを受け付けるので、追加の依存は持たない。Worker 側の受け口は `apps/worker/docs/voice.md` の「声の指示の WebSocket」にある。
 
 - 30 秒ごとに `ping` を送る。PartnerDO は起きずに `pong` を返し、yunomi-voice は `pong` を読み捨てる。
 - 届いたメッセージは `voiceSocketMessageSchema` で検証する。読めないものと、ほかのパートナー宛ての指示は warn ログを残して捨てる。
