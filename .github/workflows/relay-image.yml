@@ -84,7 +84,7 @@ jobs:
       group: docker01-yunomi-relay-dev
       cancel-in-progress: false
     steps:
-      - uses: ochanuco/.github/actions/chabatake-dispatch@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+      - uses: ochanuco/.github/actions/chabatake-dispatch@c724242df4cdac7db8ace8269368195f8dab56cc # v1.9.0
         with:
           workflow: docker01-app.yml
           inputs: '{"service": "yunomi-relay-dev", "tag": "${{ needs.publish.outputs.tag }}"}'
@@ -113,7 +113,7 @@ jobs:
       group: docker01-${{ matrix.service }}
       cancel-in-progress: false
     steps:
-      - uses: ochanuco/.github/actions/chabatake-dispatch@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+      - uses: ochanuco/.github/actions/chabatake-dispatch@c724242df4cdac7db8ace8269368195f8dab56cc # v1.9.0
         with:
           workflow: docker01-app.yml
           inputs: '{"service": "${{ matrix.service }}", "tag": "${{ needs.publish.outputs.tag }}"}'
