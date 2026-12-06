@@ -1,5 +1,5 @@
 # ビルドコンテキストはリポジトリルート: docker build -f apps/relay/Dockerfile .
-FROM node:26.13.0-slim AS build
+FROM node:26.13.1-slim AS build
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 # Node 25 から corepack は同梱されないので npm で入れる
@@ -10,7 +10,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter @yunomi/relay... \
  && pnpm --filter @yunomi/relay deploy --prod --legacy /out
 
-FROM node:26.13.0-slim
+FROM node:26.13.1-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
