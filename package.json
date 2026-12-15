@@ -2,7 +2,7 @@
 	"name": "yunomi",
 	"private": true,
 	"type": "module",
-	"packageManager": "pnpm@12.25.1",
+	"packageManager": "pnpm@12.28.0",
 	"engines": {
 		"node": ">=24"
 	},
