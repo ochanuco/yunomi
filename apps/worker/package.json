@@ -22,7 +22,7 @@
 		"@yunomi/partner-akarin": "workspace:*",
 		"@yunomi/partner-yukarin": "workspace:*",
 		"@yunomi/protocol": "workspace:*",
-		"age-encryption": "0.3.1",
+		"age-encryption": "0.4.0",
 		"cf": "1.0.0-rc.7",
 		"drizzle-orm": "^0.45.4",
 		"jose": "^6.2.12",
