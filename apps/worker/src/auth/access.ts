@@ -9,8 +9,7 @@ import {
 export type Caller = "gateway" | "voice" | "ykm" | "working";
 
 export type Principal =
-	| { kind: "owner"; email: string }
-	| { kind: "service"; caller: Caller };
+	{ kind: "owner"; email: string } | { kind: "service"; caller: Caller };
 
 export type AuthFailure = { status: 401 | 403; error: string };
 
@@ -48,8 +47,7 @@ const fail = (status: 401 | 403, error: string) => ({
 });
 
 export type AuthResult =
-	| { ok: true; principal: Principal }
-	| { ok: false; failure: AuthFailure };
+	{ ok: true; principal: Principal } | { ok: false; failure: AuthFailure };
 
 /**
  * ローカル開発用の迂回。`ALLOW_DEV_CALLER=1`（cf の local mode だけが設定する）のときだけ

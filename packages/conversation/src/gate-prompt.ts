@@ -58,10 +58,7 @@ export const FRIENDLY_MIN_SCORE = 0.35;
 export const CLOSE_MIN_SCORE = 0.6;
 
 export type RelationshipTier =
-	| "初対面"
-	| "顔見知り"
-	| "親しい"
-	| "とても親しい";
+	"初対面" | "顔見知り" | "親しい" | "とても親しい";
 
 /** 0..1 の数値だけでは尺度が伝わらないので、判定には段階の名前を添える。 */
 export const relationshipTier = (r: {

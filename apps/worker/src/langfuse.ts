@@ -70,9 +70,7 @@ export type TurnTraceMeta = {
 };
 
 type AnyValue =
-	| { stringValue: string }
-	| { boolValue: boolean }
-	| { intValue: string };
+	{ stringValue: string } | { boolValue: boolean } | { intValue: string };
 type Attribute = { key: string; value: AnyValue };
 
 type OtlpSpan = {

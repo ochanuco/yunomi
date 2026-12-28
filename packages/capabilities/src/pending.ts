@@ -11,11 +11,7 @@ import {
 import type { CallContext, CapabilityRequest } from "./contract.ts";
 
 export type PendingStatus =
-	| "proposed"
-	| "executed"
-	| "failed"
-	| "cancelled"
-	| "expired";
+	"proposed" | "executed" | "failed" | "cancelled" | "expired";
 
 /** policy が confirm の道具について、オーナーの了承を待っている操作。 */
 export type PendingOperation = {

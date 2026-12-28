@@ -131,11 +131,7 @@ export type OpinionSignal = {
 };
 
 export type SignalRejection =
-	| "unknown_topic"
-	| "limit"
-	| "daily_cap"
-	| "learned_cap"
-	| "no_change";
+	"unknown_topic" | "limit" | "daily_cap" | "learned_cap" | "no_change";
 
 export type RejectedSignal = { topic: string; reason: SignalRejection };
 

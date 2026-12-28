@@ -11,9 +11,7 @@ export type CapabilityPolicy = Readonly<Record<string, CapabilityMode>>;
 export type DenyReason = "not_owner" | "unknown_category" | "policy_deny";
 
 export type PolicyDecision =
-	| { type: "auto" }
-	| { type: "confirm" }
-	| { type: "deny"; reason: DenyReason };
+	{ type: "auto" } | { type: "confirm" } | { type: "deny"; reason: DenyReason };
 
 /**
  * オーナー以外は category の設定より先に拒否する。

@@ -72,11 +72,7 @@ export interface CommunicationPort {
 }
 
 export type Availability =
-	| "ready"
-	| "asleep"
-	| "waking"
-	| "unavailable"
-	| "unreachable";
+	"ready" | "asleep" | "waking" | "unavailable" | "unreachable";
 
 /** 器官の可用性の報告。checkedAt は UTC の ISO 8601。 */
 export type OrganAvailability = {
