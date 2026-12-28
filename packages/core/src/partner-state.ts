@@ -6,11 +6,7 @@ import type { PartnerProfile } from "./partner-profile.ts";
 import { lifestyleDay } from "./time.ts";
 
 export type Presence =
-	| "available"
-	| "away"
-	| "busy"
-	| "sleeping"
-	| "do_not_disturb";
+	"available" | "away" | "busy" | "sleeping" | "do_not_disturb";
 
 export type PartnerState = {
 	mood: number;

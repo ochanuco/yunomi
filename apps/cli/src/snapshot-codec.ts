@@ -3,8 +3,7 @@ import { Decrypter } from "age-encryption";
 import * as v from "valibot";
 
 export type DecryptResult =
-	| { ok: true; value: Snapshot }
-	| { ok: false; message: string };
+	{ ok: true; value: Snapshot } | { ok: false; message: string };
 
 /** age → gzip → JSON → 検証。平文はメモリの上だけで扱い、ファイルには書かない。 */
 export const decryptSnapshot = async (

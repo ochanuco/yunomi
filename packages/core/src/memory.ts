@@ -1,9 +1,5 @@
 export type MemoryObjectType =
-	| "string"
-	| "number"
-	| "boolean"
-	| "datetime"
-	| "entity";
+	"string" | "number" | "boolean" | "datetime" | "entity";
 
 export type MemoryObject = { type: MemoryObjectType; value: string };
 
